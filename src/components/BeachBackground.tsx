@@ -31,6 +31,28 @@ const W = 2353;
 const H = 1568;
 const HORIZON = 940;
 
+const NIGHT_STARS = [
+  { x: '8%', y: '12%', size: 2, delay: 0.2 },
+  { x: '15%', y: '31%', size: 3, delay: 1.1 },
+  { x: '23%', y: '18%', size: 2, delay: 2.4 },
+  { x: '31%', y: '39%', size: 2, delay: 0.8 },
+  { x: '38%', y: '9%', size: 3, delay: 1.8 },
+  { x: '46%', y: '27%', size: 2, delay: 3.2 },
+  { x: '53%', y: '15%', size: 2, delay: 0.5 },
+  { x: '61%', y: '38%', size: 3, delay: 2.7 },
+  { x: '69%', y: '11%', size: 2, delay: 1.5 },
+  { x: '77%', y: '28%', size: 2, delay: 3.7 },
+  { x: '86%', y: '17%', size: 3, delay: 0.9 },
+  { x: '93%', y: '39%', size: 2, delay: 2.1 },
+  { x: '5%', y: '47%', size: 2, delay: 3.4 },
+  { x: '19%', y: '54%', size: 2, delay: 1.7 },
+  { x: '34%', y: '49%', size: 3, delay: 0.4 },
+  { x: '49%', y: '57%', size: 2, delay: 2.9 },
+  { x: '64%', y: '51%', size: 2, delay: 1.3 },
+  { x: '80%', y: '56%', size: 3, delay: 3.5 },
+  { x: '96%', y: '51%', size: 2, delay: 0.7 },
+];
+
 const cv = (o: Record<string, string | number>) =>
   o as unknown as React.CSSProperties;
 
@@ -838,7 +860,57 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
           0%, 100% { opacity: 0; }
           50% { opacity: .8; }
         }
-        .bb-sun-wrap { transform-box: fill-box; transform-origin: 683px 461px; }
+        .bb-sun-wrap {
+          transform-box: fill-box;
+          transform-origin: 683px 461px;
+          transition: opacity 800ms ease;
+        }
+        .bb-night-overlay {
+          position: absolute;
+          inset: 0;
+          z-index: 1;
+          pointer-events: none;
+          opacity: 0;
+          background: linear-gradient(
+            to bottom,
+            rgba(5, 12, 34, 0.84) 0%,
+            rgba(8, 22, 48, 0.76) 54%,
+            rgba(5, 21, 37, 0.72) 100%
+          );
+          transition: opacity 800ms ease;
+        }
+        .bb-night-sky {
+          position: absolute;
+          inset: 0;
+          z-index: 2;
+          overflow: hidden;
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity 800ms ease;
+        }
+        .bb-star {
+          position: absolute;
+          border-radius: 50%;
+          background: #fff5d6;
+          box-shadow: 0 0 9px 2px rgba(224, 236, 255, 0.75);
+          animation: bb-star-twinkle 3.8s ease-in-out infinite alternate;
+        }
+        .bb-moon {
+          position: absolute;
+          top: clamp(110px, 16vh, 210px);
+          right: clamp(24px, 9vw, 140px);
+          width: clamp(48px, 6vw, 92px);
+          height: auto;
+          overflow: visible;
+          filter: drop-shadow(0 0 22px rgba(224, 236, 255, 0.55));
+        }
+        @keyframes bb-star-twinkle {
+          from { opacity: 0.35; transform: scale(0.8); }
+          to { opacity: 1; transform: scale(1.2); }
+        }
+        .portfolio-app[data-theme='night'] .bb-sun-wrap { opacity: 0; }
+        .portfolio-app[data-theme='night'] .bb-night-overlay { opacity: 1; }
+        .portfolio-app[data-theme='night'] .bb-night-sky { opacity: 1; }
         .bb-sun-core {
           animation: bb-sun-core 9s ease-in-out infinite alternate;
           transform-box: fill-box;
@@ -1083,6 +1155,8 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
           .bb-sway,.bb-frond,.bb-leaf,.bb-w1,.bb-w2,.bb-w3,.bb-w4,.bb-w5,
           .bb-bobwater,.bb-foam,.bb-sparkle,.bb-sun-core,.bb-sun-corona,.bb-sun-ambient,.bb-haze,.bb-fly,
           .bb-alt,.bb-wi,.bb-wo,.bb-bodybob { animation: none !important; }
+          .bb-sun-wrap,.bb-night-overlay,.bb-night-sky { transition: none !important; }
+          .bb-star { animation: none !important; }
           .bb-fishwrap { display: none; }
         }
       `}</style>
@@ -1510,16 +1584,45 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
         <rect y="1320" width={W} height={H - 1320 + 2} fill="url(#bb-blend-fade)" />
       </svg>
 
+      <div className="bb-night-overlay" />
+      <div className="bb-night-sky">
+        {NIGHT_STARS.map((star, index) => (
+          <span
+            key={index}
+            className="bb-star"
+            style={{
+              left: star.x,
+              top: star.y,
+              width: `${star.size}px`,
+              height: `${star.size}px`,
+              animationDelay: `${star.delay}s`,
+            }}
+          />
+        ))}
+        <svg className="bb-moon" viewBox="0 0 100 100" aria-hidden="true">
+          <defs>
+            <mask id="bb-moon-crescent">
+              <rect width="100" height="100" fill="black" />
+              <circle cx="47" cy="50" r="44" fill="white" />
+              <circle cx="67" cy="34" r="41" fill="black" />
+            </mask>
+          </defs>
+          <circle cx="47" cy="50" r="44" fill="#fff2c4" mask="url(#bb-moon-crescent)" />
+        </svg>
+      </div>
+
       {/* Gradien CSS responsif: menjamin transisi mulus di semua rasio layar */}
       <div
+        className="bb-bottom-fade"
         style={{
           position: "absolute",
           left: 0,
           right: 0,
           bottom: 0,
+          zIndex: 3,
           height: "clamp(120px, 18vh, 240px)",
           background:
-            "linear-gradient(to bottom, rgba(244, 247, 252, 0) 0%, rgba(244, 247, 252, 0.2) 30%, rgba(244, 247, 252, 0.65) 65%, rgba(244, 247, 252, 0.95) 88%, #F4F7FC 100%)",
+            "linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--color-background) 20%, transparent) 30%, color-mix(in srgb, var(--color-background) 65%, transparent) 65%, color-mix(in srgb, var(--color-background) 95%, transparent) 88%, var(--color-background) 100%)",
           pointerEvents: "none",
         }}
       />

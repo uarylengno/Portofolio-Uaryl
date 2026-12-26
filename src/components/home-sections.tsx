@@ -60,7 +60,7 @@ export function Hero() {
   const config = language === 'id' ? APP_CONFIG : APP_CONFIG_EN;
 
   return (
-    <section className="relative min-h-[100svh] bg-[#43baf2] overflow-hidden flex items-center pt-20">
+    <section className="hero-section relative min-h-[100svh] bg-[#43baf2] overflow-hidden flex items-center pt-20">
       {/* Background Animasi Pantai Tropis */}
       <BeachBackground />
 
@@ -70,7 +70,7 @@ export function Hero() {
         style={{
           height: 'clamp(120px, 18vh, 220px)',
           background:
-            'linear-gradient(to bottom, rgba(244, 247, 252, 0) 0%, rgba(244, 247, 252, 0.15) 25%, rgba(244, 247, 252, 0.55) 60%, rgba(244, 247, 252, 0.92) 88%, #F4F7FC 100%)',
+            'linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--color-background) 15%, transparent) 25%, color-mix(in srgb, var(--color-background) 55%, transparent) 60%, color-mix(in srgb, var(--color-background) 92%, transparent) 88%, var(--color-background) 100%)',
         }}
       />
 
@@ -83,12 +83,12 @@ export function Hero() {
         }}
       />
 
-      <div className="max-w-7xl mx-auto w-full px-6 grid lg:grid-cols-12 gap-12 items-center relative z-10">
+      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
         <motion.div
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease: SMOOTH_EASE }}
-          className="relative z-20 lg:z-auto lg:col-span-7 max-w-4xl"
+          className="relative z-20 w-full min-w-0 lg:z-auto lg:col-span-7 max-w-4xl"
         >
           {/* Label peran/profesi */}
           <div className="mb-4 inline-block px-4 py-2 bg-blue-950/40 backdrop-blur-md text-accent font-bold text-sm rounded-full tracking-wider border border-accent/25 shadow-sm">
@@ -104,7 +104,7 @@ export function Hero() {
               <PortfolioTitle text={t('Portofolio', 'Portfolio')} />
             </span>
             <span
-              className="max-w-full leading-tight text-dark bg-accent px-3 py-1 mt-1 inline-block break-words shadow-lg shadow-accent/25"
+              className="max-w-full leading-tight text-[#111111] bg-accent px-3 py-1 mt-1 inline-block break-words shadow-lg shadow-accent/25"
               style={{ fontSize: 'clamp(1rem, 5vw, 3rem)' }}
             >
               {config.personal.name.toUpperCase()}
@@ -120,7 +120,7 @@ export function Hero() {
           <div className="flex flex-col sm:flex-row flex-wrap gap-4">
             <a
               href="#projects"
-              className="w-full sm:w-auto text-center bg-accent text-dark px-6 sm:px-8 py-4 rounded-full font-bold text-sm tracking-wider hover:bg-white hover:scale-105 transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
+              className="w-full sm:w-auto text-center bg-accent text-[#111111] px-6 sm:px-8 py-4 rounded-full font-bold text-sm tracking-wider hover:bg-white hover:scale-105 transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
             >
               {t('LIHAT PORTOFOLIO', 'VIEW PORTFOLIO')}
             </a>
@@ -136,7 +136,7 @@ export function Hero() {
           initial={{ opacity: 0, x: 30 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.8, delay: 0.15, ease: SMOOTH_EASE }}
-          className="relative z-0 lg:z-auto lg:col-span-5"
+          className="relative z-0 w-full min-w-0 lg:z-auto lg:col-span-5"
         >
           <DigitalIdCard />
         </motion.div>
@@ -374,7 +374,7 @@ function AboutBeachBackdrop() {
   }, []);
 
   return (
-    <div ref={wrapRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+    <div ref={wrapRef} aria-hidden="true" className="about-beach-backdrop pointer-events-none absolute inset-0 z-0 overflow-hidden">
       {/* Dasar: #F4F7FC -> langit pantai yang sangat pucat -> #F4F7FC */}
       <div
         className="absolute inset-0"
@@ -387,12 +387,14 @@ function AboutBeachBackdrop() {
       {/* Air */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
+      <div className="about-beach-night-overlay absolute inset-0" />
+
       {/* Atas memudar ke warna halaman (menyambung dari Hero) */}
       <div
         className="absolute inset-x-0 top-0"
         style={{
           height: 'clamp(80px, 14vw, 200px)',
-          background: 'linear-gradient(to bottom, #F4F7FC 0%, rgba(244, 247, 252, 0) 100%)',
+          background: 'linear-gradient(to bottom, var(--color-background) 0%, transparent 100%)',
         }}
       />
 
@@ -402,7 +404,7 @@ function AboutBeachBackdrop() {
         style={{
           height: 'clamp(140px, 24vw, 340px)',
           background:
-            'linear-gradient(to bottom, rgba(244, 247, 252, 0) 0%, rgba(244, 247, 252, 0.55) 55%, #F4F7FC 100%)',
+            'linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--color-background) 55%, transparent) 55%, var(--color-background) 100%)',
         }}
       />
     </div>
@@ -431,10 +433,10 @@ export function About() {
         transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
       />
 
-      <div className="relative z-10 max-w-7xl mx-auto grid lg:grid-cols-12 gap-10 lg:gap-16 items-center">
+      <div className="relative z-10 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
         {/* ---------- Kolom kiri: foto bulat + lingkaran dekoratif ---------- */}
         <motion.div
-          className="lg:col-span-5 relative"
+          className="lg:col-span-5 relative min-w-0"
           initial={{ opacity: 0, x: -60, rotate: -7, scale: 0.88 }}
           whileInView={{ opacity: 1, x: 0, rotate: 0, scale: 1 }}
           viewport={{ once: true, amount: 0.25 }}
@@ -474,7 +476,7 @@ export function About() {
 
         {/* ---------- Kolom kanan: teks ---------- */}
         <motion.div
-          className="lg:col-span-7"
+          className="lg:col-span-7 min-w-0"
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, amount: 0.2 }}
@@ -793,7 +795,7 @@ export function SelectedWorks() {
         </div>
 
         {/* Grid kartu proyek: 1 kolom di HP, 2 di tablet, 3 di desktop */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
           {config.projects.map((project, i) => (
             <ProjectCard key={project.id} project={project} index={i} />
           ))}
@@ -1141,7 +1143,7 @@ export function Skills() {
         </div>
 
         {/* ---------- Grid kartu: 1 kolom di HP, 2 di tablet, 4 di desktop ---------- */}
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {SKILL_GROUPS.map((group, index) => (
             <SkillCard key={group.skills[0]} group={group} index={index} />
           ))}

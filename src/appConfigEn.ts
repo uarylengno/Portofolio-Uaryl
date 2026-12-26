@@ -89,14 +89,13 @@ export const APP_CONFIG_EN = {
       title: "SMP Negeri 1 Loceret App & Website",
       category: "App & Website Development",
       description:
-        "The app and website project for SMP Negeri 1 Loceret is currently in development. Project information and details will be added when they are ready.",
-      image: "",
+        "A digital ecosystem connecting SMP Negeri 1 Loceret’s school website with an app for teachers. It includes administration tools, an LMS, attendance, and activity galleries to support school activities.",
+      image: "/assets/images/lotusposter.webp",
       techStack: [],
       role: "In Development",
-      demoLink: "",
+      demoLink: "https://pameran-jti.polije.ac.id/product/833/lotus-smpn-1-loceret",
       githubLink: "",
       size: "medium",
-      comingSoon: true,
     },
   ],
 

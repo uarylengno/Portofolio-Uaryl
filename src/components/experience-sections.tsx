@@ -57,7 +57,7 @@ export function Skills() {
         </div>
 
         {/* Grid kartu kategori */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           {skillCategories.map((cat) => (
             <div
               key={cat.id}
@@ -294,7 +294,7 @@ function EducationItem({
         viewport={{ once: true }}
         transition={{ duration: 0.5, delay: index * 0.13 + 0.1 }}
         whileHover={{ scale: 1.25 }}
-        className="absolute left-5 md:left-8 -translate-x-1/2 mt-2 w-10 h-10 rounded-full bg-surface-white border-4 border-background flex items-center justify-center shadow-md group-hover:border-gray-300 transition-all duration-300 z-10"
+        className="absolute left-4 sm:left-5 md:left-8 -translate-x-1/2 mt-2 w-10 h-10 rounded-full bg-surface-white border-4 border-background flex items-center justify-center shadow-md group-hover:border-gray-300 transition-all duration-300 z-10"
       >
         <div
           className={`w-3.5 h-3.5 rounded-full transition-all duration-300 ${
@@ -306,20 +306,20 @@ function EducationItem({
       </motion.div>
 
       {/* Kartu isi pendidikan dengan stagger reveal & hover elevation */}
-      <div className="pl-14 md:pl-20 w-full">
+      <div className="pl-12 sm:pl-14 md:pl-20 w-full">
         <motion.div
           initial={{ opacity: 0, x: 45, y: 18, scale: 0.96 }}
           whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.7, delay: index * 0.13, ease: [0.16, 1, 0.3, 1] }}
           whileHover={{ y: -6, scale: 1.012 }}
-          className="bg-background p-5 sm:p-8 md:p-10 rounded-[1.5rem] sm:rounded-[2rem] border border-gray-100 flex flex-col md:flex-row justify-between md:items-center gap-5 sm:gap-6 shadow-xs hover:shadow-2xl hover:shadow-primary/10 hover:border-primary/30 transition-all duration-400 relative overflow-hidden"
+          className="bg-background p-4 sm:p-8 md:p-10 rounded-[1.5rem] sm:rounded-[2rem] border border-gray-100 flex flex-col md:flex-row justify-between md:items-center gap-5 sm:gap-6 shadow-xs hover:shadow-2xl hover:shadow-primary/10 hover:border-primary/30 transition-all duration-400 relative overflow-hidden"
         >
           {/* Efek glowing ambient di sudut kartu saat di-hover */}
           <div className="pointer-events-none absolute -right-20 -top-20 w-52 h-52 rounded-full bg-primary/5 blur-3xl group-hover:bg-primary/15 transition-all duration-500" />
 
           {/* Kiri: logo + sekolah, jurusan, prestasi */}
-          <div className="flex items-start gap-4 sm:gap-5 min-w-0 relative z-10">
+          <div className="flex flex-col min-[400px]:flex-row items-start gap-4 sm:gap-5 min-w-0 relative z-10">
             <SchoolLogo src={edu.logo} name={edu.school} index={index} />
 
             <div className="min-w-0">
@@ -379,7 +379,7 @@ export function Education() {
   const config = language === 'id' ? APP_CONFIG : APP_CONFIG_EN;
 
   return (
-    <section id="education" className="relative isolate overflow-hidden py-20 md:py-32 px-6 bg-surface-white border-t border-gray-100">
+    <section id="education" className="relative isolate overflow-hidden py-20 md:py-32 px-4 sm:px-6 bg-surface-white border-t border-gray-100">
       {/* Background ambient orbs beranimasi */}
       <motion.div
         aria-hidden="true"
@@ -410,7 +410,7 @@ export function Education() {
 
         {/* Timeline dengan garis vertikal netral */}
         <div className="space-y-8 relative">
-          <div className="absolute left-5 md:left-8 top-4 bottom-4 w-1 -translate-x-1/2 bg-gray-200/70 rounded-full" />
+          <div className="absolute left-4 sm:left-5 md:left-8 top-4 bottom-4 w-1 -translate-x-1/2 bg-gray-200/70 rounded-full" />
 
           {config.education.map((edu, i) => (
             <EducationItem key={i} edu={edu} index={i} />

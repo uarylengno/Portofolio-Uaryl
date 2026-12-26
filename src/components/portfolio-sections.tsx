@@ -212,7 +212,7 @@ export function Certificates() {
 
         {/* ---------- Galeri sertifikat kategori aktif ---------- */}
         {activeCertificates.length ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6" role="tabpanel">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" role="tabpanel">
             {activeCertificates.map((cert, i) => {
                     const rankNumber = getRankNumber(cert.rank);
                     const medal = MEDAL_STYLE[rankNumber] ?? 'bg-surface-white/20 text-surface-white';
@@ -312,7 +312,7 @@ export function Services() {
         </div>
 
         {/* Grid kartu layanan */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {config.services.map((service, i) => (
             <motion.div
               key={i}
@@ -467,7 +467,7 @@ export function ContactSection() {
 
   return (
     <section id="contact" className="py-20 md:py-32 px-6 bg-primary text-surface-white">
-      <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-16">
+      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16">
         {/* ---------- Kolom kiri: info kontak ---------- */}
         <div>
           {/* Judul */}

@@ -521,7 +521,7 @@ export function AdminPage() {
 
           {/* ---------- SKILLS ---------- */}
           {tab === 'skills' && (
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {SKILL_GROUPS.map((g) => {
                 const list: string[] = content[lang].skills?.[g] ?? [];
                 return (
