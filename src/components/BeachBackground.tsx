@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 
 /**
  * BeachBackground
@@ -10,13 +10,17 @@ import React from "react";
  *     <div className="relative z-10">...konten hero...</div>
  *   </section>
  *
- * Ikan melompat (tuna, ikan tropis, ikan terbang, marlin, kawanan sarden)
+ * Ikan melompat (tuna, ikan terbang, marlin, kawanan sarden)
  * - Semua ikan memakai siklus yang sama (CYCLE) dan jadwal lompatan digilir
  *   (SLOT), jadi saat satu ikan melompat, ikan lain hanya berenang.
  * - Ikan yang sedang tidak melompat terlihat berenang: sirip punggung
  *   kecil membelah permukaan air, ada bayangan ikan di bawah air dan jejak air.
  * - Lompatan berbentuk parabola, badan 3 segmen meliuk berantai, rotasi
  *   mengikuti arah lintasan, ada percikan, riak, dan tetesan air.
+ *
+ * Perahu nelayan melintas, dan transisi siang <-> malam (matahari terbenam,
+ * langit senja, bulan terbit, lampu perahu menyala) mengikuti atribut
+ * data-theme='night' pada .portfolio-app.
  *
  * Burung (natural)
  * - Sayap 2 ruas (lengan + ujung sayap) yang mengepak berantai dan
@@ -59,10 +63,7 @@ const cv = (o: Record<string, string | number>) =>
 /* ------------------------------------------------------------
    JADWAL LOMPATAN
    Semua ikan punya siklus sama (detik). Tiap ikan dapat "slot"
-   (detik ke berapa dalam siklus ia melompat). Jarak antar slot
-   dibuat tidak rata supaya terasa alami, dan lompatan (+ percikan)
-   berdurasi sekitar 3 detik sehingga tidak pernah bertumpuk.
-   Ubah angka SLOT untuk menggeser waktu lompat tiap ikan.
+   (detik ke berapa dalam siklus ia melompat).
    ------------------------------------------------------------ */
 const CYCLE = 24;
 const SLOT = {
@@ -70,22 +71,120 @@ const SLOT = {
   sardines: 5.5,
   marlin: 9.5,
   flying: 14,
-  tropical: 17.5,
   tunaFar: 21,
 };
-// Ubah slot jadi animation-delay negatif (lompatan mulai di detik = slot)
-const jd = (slot: number) => slot - CYCLE;
 
-// Path gelombang yang bisa di-loop mulus (digeser sebesar 1 panjang gelombang)
-function wavePath(y: number, amp: number, wl: number, bottom = H): string {
-  const n = Math.ceil((W + wl) / (wl / 2)) + 2;
-  let d = `M0 ${y} q ${wl / 4} ${-amp} ${wl / 2} 0`;
-  for (let i = 0; i < n; i++) d += ` t ${wl / 2} 0`;
-  d += ` V ${bottom} H 0 Z`;
+// Ombak tak beraturan: gabungan 3 gelombang. Semua kelipatan panjang wl,
+// jadi tetap bisa digeser terus tanpa sambungan
+function waveLine(y: number, amp: number, wl: number, phase = 0): string {
+  const step = wl / 24;
+  let d = "";
+  for (let x = -wl; x <= W + wl; x += step) {
+    const a = (x / wl) * Math.PI * 2 + phase;
+    const k = 0.65 * Math.sin(a) + 0.25 * Math.sin(2 * a + 1.7) + 0.1 * Math.sin(3 * a + 4);
+    d += `${d ? " L" : "M"}${x.toFixed(1)} ${(y - amp * k).toFixed(1)}`;
+  }
   return d;
 }
 
-const FROND_ANGLES = [-170, -140, -110, -80, -50, -20, 10, 40];
+// Satu lapisan laut: badan air + garis buih di puncaknya
+const Sea: React.FC<{
+  y: number;
+  amp: number;
+  wl: number;
+  speed: number; // detik per satu panjang gelombang (negatif = arah balik)
+  swell: number; // lama naik-turun
+  color: string;
+  opacity: number;
+}> = ({ y, amp, wl, speed, swell, color, opacity }) => {
+  const line = waveLine(y, amp, wl, y);
+  return (
+    <g className="bb-swell" style={{ animationDuration: `${swell}s`, animationDelay: `${-y % 7}s`, transformOrigin: `0px ${y}px` }}>
+      <g
+        className="bb-drift"
+        style={cv({
+          animationDuration: `${Math.abs(speed)}s`,
+          animationDirection: speed < 0 ? "reverse" : "normal",
+          "--wl": `${wl}px`,
+        })}
+      >
+        <path d={`${line} V ${H} H ${-wl} Z`} fill={color} opacity={opacity} />
+        <path d={line} fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${wl * 0.16} ${wl * 0.22} ${wl * 0.07} ${wl * 0.31}`} opacity="0.45" />
+      </g>
+    </g>
+  );
+};
+
+/* ============================================================
+   POHON KELAPA (digerakkan angin, bukan sekadar diputar)
+   - Batang melengkung: pangkal diam, pucuk paling banyak bergerak.
+   - Tiap pelepah punya irama sendiri dan sedikit tertinggal
+     dari batang, anak daunnya ikut bergetar.
+   - Angin datang berupa hembusan yang menjalar dari kiri ke kanan.
+   ============================================================ */
+
+// arah pelepah (derajat) dan panjangnya
+const FRONDS: [number, number][] = [
+  [-100, 92], [-62, 108], [-140, 112], [-28, 124], [-170, 118], [6, 116], [172, 108], [38, 98], [142, 96],
+];
+
+// kekuatan angin, kira-kira -1 sampai 1
+function windAt(t: number, phase: number) {
+  const gust = 0.65 + 0.35 * Math.sin(t * 0.23 + phase * 0.6);
+  return gust * (0.6 * Math.sin(t * 0.8 + phase) + 0.28 * Math.sin(t * 1.7 + phase * 1.7) + 0.12 * Math.sin(t * 3.3 + phase));
+}
+
+function trunkShape(t: number, phase: number, height: number, lean: number) {
+  const bend = (windAt(t, phase) + 0.25) * height * 0.045;
+  const tipX = lean + bend;
+  const tipY = -height + Math.abs(bend) * 0.12;
+  const cx = lean * 0.15 + bend * 0.2;
+  const cy = -height * 0.55;
+  return {
+    tipX,
+    tipY,
+    body: `M-8 0 Q ${cx - 6} ${cy} ${tipX - 3.5} ${tipY} L ${tipX + 3.5} ${tipY} Q ${cx + 8} ${cy} 8 0 Z`,
+    // garis ruas batang
+    rings: Array.from({ length: 9 }, (_, i) => {
+      const u = (i + 1) / 10;
+      const x = 2 * (1 - u) * u * cx + u * u * tipX;
+      const y = 2 * (1 - u) * u * cy + u * u * tipY;
+      const half = 7 - 3.5 * u;
+      return `M${(x - half).toFixed(1)} ${y.toFixed(1)} q ${half} 4 ${half * 2} 0`;
+    }).join(" "),
+  };
+}
+
+// Satu pelepah: tulang daun melengkung + anak daun di kedua sisinya
+function frondShape(t: number, phase: number, index: number, angle: number, length: number) {
+  const a = (angle * Math.PI) / 180;
+  const wind = windAt(t - 0.3 - index * 0.04, phase); // tertinggal dari batang
+  const flutter = Math.sin(t * (2.1 + (index % 4) * 0.35) + index * 2.3 + phase) * (0.5 + Math.abs(wind));
+  const push = wind * 18 + 6;
+
+  const x1 = Math.cos(a) * length * 0.5 + push * 0.3;
+  const y1 = Math.sin(a) * length * 0.55 - 30;
+  const x2 = Math.cos(a) * length + push + flutter * 2;
+  const y2 = Math.sin(a) * length * 0.5 + 32 + flutter * 6 - wind * 5;
+
+  let leaves = "";
+  for (let k = 1; k <= 12; k++) {
+    const u = k / 13;
+    const x = 2 * (1 - u) * u * x1 + u * u * x2;
+    const y = 2 * (1 - u) * u * y1 + u * u * y2;
+    const heading = Math.atan2(2 * (1 - u) * y1 + 2 * u * (y2 - y1), 2 * (1 - u) * x1 + 2 * u * (x2 - x1));
+    const size = 8 + 30 * Math.sin(Math.PI * u);
+    for (const side of [-1, 1]) {
+      const spread = heading + side * 0.95 + Math.sin(t * 4.2 + k * 0.9 + index + side) * 0.07 * (1 + Math.abs(wind));
+      const tx = x + Math.cos(spread) * size + wind * 5;
+      const ty = y + Math.sin(spread) * size + size * 0.38; // daun menjuntai
+      const bx = x + Math.cos(heading) * 7;
+      const by = y + Math.sin(heading) * 7;
+      leaves += `M${x.toFixed(1)} ${y.toFixed(1)}L${tx.toFixed(1)} ${ty.toFixed(1)}L${bx.toFixed(1)} ${by.toFixed(1)}Z`;
+    }
+  }
+  return { rib: `M0 0 Q ${x1.toFixed(1)} ${y1.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`, leaves };
+}
 
 const Palm: React.FC<{
   x: number;
@@ -96,47 +195,47 @@ const Palm: React.FC<{
   delay?: number;
   trunk?: string;
 }> = ({ x, y, height, lean, scale = 1, delay = 0, trunk = "#8a5a35" }) => {
-  const tx = lean;
-  const ty = -height;
+  const phase = delay - x * 0.002;
+  const body = useRef<SVGPathElement>(null);
+  const rings = useRef<SVGPathElement>(null);
+  const crown = useRef<SVGGElement>(null);
+
+  useTicker((t) => {
+    const shape = trunkShape(t, phase, height, lean);
+    set(body.current, "d", shape.body);
+    set(rings.current, "d", shape.rings);
+    if (!crown.current) return;
+    set(crown.current, "transform", `translate(${shape.tipX} ${shape.tipY})`);
+    FRONDS.forEach(([angle, length], i) => {
+      const frond = frondShape(t, phase, i, angle, length);
+      const group = crown.current!.children[i];
+      set(group.children[0], "d", frond.leaves);
+      set(group.children[1], "d", frond.rib);
+    });
+  });
+
+  // gambar awal (juga dipakai saat "reduce motion")
+  const start = trunkShape(0, phase, height, lean);
+
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      <g className="bb-sway" style={{ animationDelay: `${delay}s` }}>
-        <path
-          d={`M-7 0 Q ${tx * 0.15} ${ty * 0.55} ${tx - 3} ${ty} L ${tx + 3} ${ty} Q ${tx * 0.15 + 9} ${ty * 0.55} 7 0 Z`}
-          fill={trunk}
-        />
-        <path
-          d={`M-1 0 Q ${tx * 0.15 + 1} ${ty * 0.55} ${tx - 1} ${ty}`}
-          stroke="#5f3b20"
-          strokeWidth="2"
-          fill="none"
-          opacity="0.5"
-        />
-        <g transform={`translate(${tx} ${ty})`}>
-          {FROND_ANGLES.map((a, i) => {
-            const t =
-              a < -90 ? `scale(-1 1) rotate(${-180 - a})` : `rotate(${a})`;
-            return (
-              <g key={a} transform={t}>
-                <g
-                  className="bb-frond"
-                  style={{ animationDelay: `${delay + i * 0.3}s` }}
-                >
-                  <path
-                    d="M0 0 Q 40 -36 96 -6 Q 114 6 118 36 Q 70 -2 0 0 Z"
-                    fill={i % 2 ? "#3f9a2c" : "#5db83a"}
-                  />
-                  <path
-                    d="M0 0 Q 50 -22 104 4"
-                    stroke="#2d7a1f"
-                    strokeWidth="1.6"
-                    fill="none"
-                    opacity="0.8"
-                  />
-                </g>
-              </g>
-            );
-          })}
+      <path ref={body} d={start.body} fill={trunk} />
+      <path ref={rings} d={start.rings} fill="none" stroke="#5f3b20" strokeWidth="1.6" opacity="0.55" />
+      <g ref={crown} transform={`translate(${start.tipX} ${start.tipY})`}>
+        {FRONDS.map(([angle, length], i) => {
+          const frond = frondShape(0, phase, i, angle, length);
+          return (
+            <g key={angle}>
+              <path d={frond.leaves} fill={["#2f7d24", "#4aa634", "#66bd3c"][i % 3]} />
+              <path d={frond.rib} fill="none" stroke="#2d6e1c" strokeWidth="2.4" strokeLinecap="round" />
+            </g>
+          );
+        })}
+        {/* buah kelapa */}
+        <g fill="#8b6b2e">
+          <circle cx="-9" cy="8" r="8" />
+          <circle cx="8" cy="10" r="8.5" />
+          <circle cx="0" cy="14" r="7.5" fill="#a5843c" />
         </g>
       </g>
     </g>
@@ -274,7 +373,7 @@ const Bird: React.FC<{
    dibagi 3 segmen supaya badannya meliuk berantai saat melompat.
    ============================================================ */
 
-type FishKind = "tuna" | "tropical" | "flying" | "marlin" | "sardine";
+type FishKind = "tuna" | "flying" | "marlin" | "sardine";
 
 interface FishShape {
   p1: number; // titik engsel segmen tengah
@@ -340,72 +439,6 @@ const FISH_SHAPES: Record<FishKind, FishShape> = {
         d="M-48 -3 L-58 -4 L-74 -21 C-68 -9 -67 -3 -65 0 C-67 3 -68 9 -74 21 L-58 4 L-48 3 Z"
         fill="#244f8c"
       />
-    ),
-  },
-
-  /* ---------- Ikan tropis: oranye, belang putih, ekor kipas ---------- */
-  tropical: {
-    p1: -12,
-    p2: -34,
-    front: (
-      <>
-        <path
-          d="M-8 -22 Q8 -48 40 -20 Q20 -30 -8 -22 Z"
-          fill="#ff5a1f"
-        />
-        <path d="M18 18 L10 34 L30 20 Z" fill="#ff5a1f" />
-        <path
-          d="M-12 -21 C10 -33 40 -22 50 -2 C40 18 12 26 -12 20 Z"
-          fill="url(#bb-fish-tropical)"
-        />
-        <path
-          d="M12 -27 Q18 -2 10 23 L18 22 Q25 -2 19 -27 Z"
-          fill="#ffffff"
-          fillOpacity="0.93"
-          stroke="#3a2a20"
-          strokeOpacity="0.45"
-          strokeWidth="0.8"
-        />
-        <path
-          d="M32 -20 Q36 -2 31 14 L37 12 Q41 -2 38 -18 Z"
-          fill="#ffffff"
-          fillOpacity="0.93"
-          stroke="#3a2a20"
-          strokeOpacity="0.45"
-          strokeWidth="0.8"
-        />
-        <path
-          d="M-4 -19 C14 -28 34 -20 44 -8"
-          stroke="#ffffff"
-          strokeOpacity="0.35"
-          strokeWidth="2"
-          fill="none"
-          strokeLinecap="round"
-        />
-        <circle cx="40" cy="-6" r="4.3" fill="#ffffff" stroke="#3a2a20" strokeOpacity="0.6" strokeWidth="0.8" />
-        <circle cx="41.2" cy="-6" r="2.4" fill="#16110c" />
-      </>
-    ),
-    mid: (
-      <path
-        d="M-12 -21 C-24 -14 -32 -8 -36 -4 L-36 4 C-32 8 -24 14 -12 19 Z"
-        fill="url(#bb-fish-tropical)"
-      />
-    ),
-    tail: (
-      <>
-        <path
-          d="M-34 -4 C-46 -14 -54 -28 -66 -30 C-61 -12 -61 12 -66 30 C-54 28 -46 14 -34 4 Z"
-          fill="#ff6a1f"
-        />
-        <path
-          d="M-40 0 L-62 -14 M-40 0 L-64 0 M-40 0 L-62 14"
-          stroke="#ffd27a"
-          strokeOpacity="0.75"
-          strokeWidth="1.2"
-          fill="none"
-        />
-      </>
     ),
   },
 
@@ -577,62 +610,101 @@ const DROPS: [number, number, number][] = [
   [46, -26, 2.2],
 ];
 
-// Percikan saat ikan keluar ("out") atau masuk ("in") air
-const Burst: React.FC<{
-  x: number;
-  kind: "out" | "in";
-  s: number;
-  cycle: number;
-  delay: number;
-}> = ({ x, kind, s, cycle, delay }) => {
-  const t = { animationDuration: `${cycle}s` };
-  return (
-    <g transform={`translate(${x} 0)`}>
-      <ellipse
-        className={`bb-ring bb-ring-${kind}`}
-        rx={30 * s}
-        ry={7 * s}
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth={3}
-        style={{ ...t, animationDelay: `${delay}s` }}
-      />
-      <ellipse
-        className={`bb-ring bb-ring-${kind}`}
-        rx={20 * s}
-        ry={4.5 * s}
-        fill="none"
-        stroke="#ffffff"
-        strokeWidth={2}
-        style={{ ...t, animationDelay: `${delay + 0.1}s` }}
-      />
-      <g transform={`scale(${s})`}>
-        <path
-          className={`bb-crown bb-crown-${kind}`}
-          d="M-16 0 Q-14 -12 -8 -3 Q-6 -24 0 -4 Q6 -24 8 -3 Q14 -12 16 0 Z"
-          fill="#ffffff"
-          style={{ ...t, animationDelay: `${delay}s` }}
-        />
-      </g>
-      {DROPS.map(([sx, sy, r], i) => (
-        <circle
-          key={i}
-          className={`bb-drop bb-drop-${kind}`}
-          cx={0}
-          cy={0}
-          r={r * s}
-          fill="#ffffff"
-          style={cv({
-            ...t,
-            animationDelay: `${delay + i * 0.015}s`,
-            "--sx": `${sx * s}px`,
-            "--sy": `${sy * s}px`,
-          })}
-        />
+/* ============================================================
+   IKAN (digerakkan JavaScript supaya luwes)
+   - Lompatan memakai lintasan parabola, hidung ikan selalu
+     mengikuti arah lintasan.
+   - Badan meliuk berantai: kuat saat keluar air, rileks di puncak.
+   - Ikan berenang: berkelok, sesekali melesat lalu meluncur,
+     kibasan ekor mengikuti kecepatannya.
+   ============================================================ */
+
+const TAU = Math.PI * 2;
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+
+// Satu jam bersama: semua ikan mendaftar di sini, hanya satu requestAnimationFrame
+type Tick = (t: number) => void;
+const tickers = new Set<Tick>();
+
+function useTicker(tick: Tick) {
+  useEffect(() => {
+    tickers.add(tick);
+    return () => {
+      tickers.delete(tick);
+    };
+  });
+}
+
+// Jalankan jam hanya saat latar terlihat di layar
+function useFishClock(ref: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let frame = 0;
+    const loop = (now: number) => {
+      tickers.forEach((tick) => tick(now / 1000));
+      frame = requestAnimationFrame(loop);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(frame);
+      if (entry.isIntersecting) frame = requestAnimationFrame(loop);
+    });
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [ref]);
+}
+
+const set = (el: Element | null | undefined, name: string, value: string | number) =>
+  el?.setAttribute(name, String(value));
+
+// Percikan: riak melebar, mahkota air, dan tetesan yang jatuh
+function drawSplash(group: SVGGElement | null, age: number, s: number) {
+  if (!group) return;
+  if (age < 0 || age > 1.2) {
+    set(group, "opacity", 0);
+    return;
+  }
+  set(group, "opacity", 1);
+  const [ringA, ringB, crown, ...drops] = Array.from(group.children);
+
+  [ringA, ringB].forEach((ring, i) => {
+    const p = Math.max(0, age - i * 0.18) / 1.0;
+    const grow = 1 - Math.pow(1 - Math.min(p, 1), 3); // cepat lalu melambat
+    set(ring, "rx", (8 + 55 * grow) * s);
+    set(ring, "ry", (2 + 12 * grow) * s);
+    set(ring, "opacity", p > 0 ? Math.max(0, 0.9 * (1 - p)) : 0);
+  });
+
+  const c = Math.min(age / 0.45, 1);
+  set(crown, "transform", `scale(${s * (0.7 + 0.6 * c)} ${s * Math.sin(Math.PI * c) * 1.2})`);
+  set(crown, "opacity", 1 - c * c);
+
+  drops.forEach((drop, i) => {
+    const [sx, sy] = DROPS[i];
+    const a = age / 0.65;
+    set(drop, "cx", sx * s * a);
+    set(drop, "cy", sy * s * 4 * a * (1 - a)); // parabola
+    set(drop, "opacity", a < 1 ? 1 - a * 0.5 : 0);
+  });
+}
+
+const Splash = React.forwardRef<SVGGElement, { x: number; s: number }>(({ x, s }, ref) => (
+  <g transform={`translate(${x} 0)`}>
+    <g ref={ref} opacity="0">
+      <ellipse fill="none" stroke="#ffffff" strokeWidth="3" />
+      <ellipse fill="none" stroke="#ffffff" strokeWidth="2" />
+      <path d="M-16 0 Q-14 -12 -8 -3 Q-6 -24 0 -4 Q6 -24 8 -3 Q14 -12 16 0 Z" fill="#ffffff" />
+      {DROPS.map(([, , r], i) => (
+        <circle key={i} r={r * s} fill="#ffffff" />
       ))}
     </g>
-  );
-};
+  </g>
+));
 
 const Fish: React.FC<{
   kind: FishKind;
@@ -641,178 +713,210 @@ const Fish: React.FC<{
   s: number; // ukuran
   dx: number; // jarak lompat (negatif = ke kiri)
   h: number; // tinggi lompatan
-  cycle: number; // total siklus (detik); lompatan = 7% dari siklus
-  delay: number; // offset (detik, negatif); pakai jd(SLOT.xxx)
-  a0?: number; // sudut keluar (derajat)
-  a1?: number; // sudut masuk (derajat)
-  wag?: number; // kecepatan kibasan ekor (detik)
-}> = ({
-  kind,
-  x,
-  y,
-  s,
-  dx,
-  h,
-  cycle,
-  delay,
-  a0 = 52,
-  a1 = 58,
-  wag = 0.26,
-}) => {
+  slot: number; // detik ke berapa dalam siklus ia melompat
+  air?: number; // lama di udara (detik)
+  beat?: number; // kibasan ekor per detik
+}> = ({ kind, x, y, s, dx, h, slot, air = 1.6, beat = 3.2 }) => {
   const sh = FISH_SHAPES[kind];
   const dir = dx >= 0 ? 1 : -1;
-  const t = { animationDuration: `${cycle}s`, animationDelay: `${delay}s` };
+  const sink = 40 * s;
+  const rise = h + sink;
+  // bagian lintasan saat ikan menembus permukaan air
+  const exit = (1 - Math.sqrt(1 - sink / rise)) / 2;
+
+  const body = useRef<SVGGElement>(null);
+  const front = useRef<SVGGElement>(null);
+  const mid = useRef<SVGGElement>(null);
+  const tail = useRef<SVGGElement>(null);
+  const splashOut = useRef<SVGGElement>(null);
+  const splashIn = useRef<SVGGElement>(null);
+
+  useTicker((t) => {
+    const time = mod(t - slot, CYCLE);
+    const p = time / air;
+    drawSplash(splashOut.current, time - exit * air, s);
+    drawSplash(splashIn.current, time - (1 - exit) * air, s);
+
+    if (p > 1) {
+      set(body.current, "opacity", 0);
+      return;
+    }
+    const px = dx * p;
+    const py = sink - rise * 4 * p * (1 - p);
+    const slope = -rise * 4 * (1 - 2 * p); // kemiringan lintasan
+    const pitch = (Math.atan2(slope, Math.abs(dx)) * 180) / Math.PI;
+
+    set(body.current, "opacity", 1);
+    set(body.current, "transform", `translate(${px} ${py}) rotate(${pitch * dir}) scale(${dir * s} ${s})`);
+
+    const power = 0.3 + 0.7 * Math.abs(1 - 2 * p); // tenaga kibasan
+    const arch = Math.sin(Math.PI * p); // badan melengkung di puncak
+    const phase = time * TAU * beat;
+    set(front.current, "transform", `rotate(${2.5 * power * Math.sin(phase)})`);
+    set(mid.current, "transform", `rotate(${9 * power * Math.sin(phase - 1) - 6 * arch} ${sh.p1} 0)`);
+    set(tail.current, "transform", `rotate(${20 * power * Math.sin(phase - 2) - 8 * arch} ${sh.p2} 0)`);
+  });
 
   return (
     <g transform={`translate(${x} ${y})`}>
-      <Burst x={0} kind="out" s={s} cycle={cycle} delay={delay} />
-      <Burst x={dx} kind="in" s={s} cycle={cycle} delay={delay} />
-
+      <Splash ref={splashOut} x={dx * exit} s={s} />
       <g clipPath="url(#bb-fishclip)">
-        <g className="bb-fx" style={cv({ ...t, "--dx": `${dx}px` })}>
-          <g
-            className="bb-fy"
-            style={cv({ ...t, "--h": `${h}px`, "--sink": `${40 * s}px` })}
-          >
-            <g
-              className="bb-fr"
-              style={cv({
-                ...t,
-                "--a0": `${-a0 * dir}deg`,
-                "--a1": `${a1 * dir}deg`,
-              })}
-            >
-              <g transform={`scale(${dir * s} ${s})`}>
-                <g
-                  className="bb-wa"
-                  style={{
-                    animationDuration: `${wag}s`,
-                    transformOrigin: "0px 0px",
-                  }}
-                >
-                  {sh.front}
-                  <g
-                    className="bb-wb"
-                    style={{
-                      animationDuration: `${wag}s`,
-                      animationDelay: `${-wag * 0.18}s`,
-                      transformOrigin: `${sh.p1}px 0px`,
-                    }}
-                  >
-                    {sh.mid}
-                    <g
-                      className="bb-wc"
-                      style={{
-                        animationDuration: `${wag}s`,
-                        animationDelay: `${-wag * 0.36}s`,
-                        transformOrigin: `${sh.p2}px 0px`,
-                      }}
-                    >
-                      {sh.tail}
-                    </g>
-                  </g>
-                </g>
-              </g>
+        <g ref={body} opacity="0">
+          <g ref={front}>
+            {sh.front}
+            <g ref={mid}>
+              {sh.mid}
+              <g ref={tail}>{sh.tail}</g>
             </g>
           </g>
         </g>
       </g>
+      <Splash ref={splashIn} x={dx * (1 - exit)} s={s} />
     </g>
   );
 };
 
-/* ============================================================
-   IKAN BbERENANG
-   Sirip punggung kecil membelah permukaan air + bayangan ikan
-   di bawah air + jejak air. Ukuran sirip dibuat proporsional
-   dengan bayangan (sirip ~ 1/3 tinggi tubuh, bukan lebih tinggi
-   dari badan). Meluncur pelan, muncul dan menghilang halus.
-   ============================================================ */
+// Ikan berenang: sirip punggung membelah air + bayangan di bawahnya
 const Swimmer: React.FC<{
   x: number;
   y: number;
   s: number;
   dx: number; // jarak renang (negatif = ke kiri)
   dur: number; // lama satu perjalanan (detik)
-  delay: number; // offset (detik, negatif)
-}> = ({ x, y, s, dx, dur, delay }) => {
+  offset: number; // posisi awal (0 - 1)
+}> = ({ x, y, s, dx, dur, offset }) => {
   const dir = dx >= 0 ? 1 : -1;
+  const root = useRef<SVGGElement>(null);
+  const shadow = useRef<SVGGElement>(null);
+  const tail = useRef<SVGGElement>(null);
+
+  useTicker((t) => {
+    const u = mod(t / dur + offset, 1);
+    // melesat lalu meluncur (tidak pernah mundur)
+    const eased = u + 0.022 * Math.sin(TAU * u * 6);
+    const sway = 14 * Math.sin(TAU * u * 2.5) + 5 * Math.sin(TAU * u * 6.5);
+    const swaySlope = 14 * TAU * 2.5 * Math.cos(TAU * u * 2.5) + 5 * TAU * 6.5 * Math.cos(TAU * u * 6.5);
+    const heading = (Math.atan2(swaySlope, Math.abs(dx)) * 180) / Math.PI;
+    const phase = eased * TAU * dur * 1.3; // kibasan mengikuti kecepatan
+
+    set(root.current, "opacity", Math.min(1, u * 8, (1 - u) * 8));
+    set(root.current, "transform", `translate(${dx * eased} ${sway}) scale(${dir * s} ${s}) rotate(${heading})`);
+    set(shadow.current, "transform", `translate(2 9) rotate(${3 * Math.sin(phase)})`);
+    set(tail.current, "transform", `rotate(${20 * Math.sin(phase - 1.3)} -30 0)`);
+  });
+
   return (
     <g transform={`translate(${x} ${y})`}>
-      <g
-        className="bb-swim"
-        style={cv({
-          animationDuration: `${dur}s`,
-          animationDelay: `${delay}s`,
-          "--sx": `${dx}px`,
-        })}
-      >
-        <g transform={`scale(${dir * s} ${s})`}>
-          <g
-            className="bb-swimbob"
-            style={{ animationDelay: `${delay * 0.5}s` }}
-          >
-            {/* bayangan ikan di bawah air (dekat permukaan, tepat di bawah sirip) */}
-            <g transform="translate(2 9)">
-              <g className="bb-swimwag">
-                <path
-                  d="M-30 0 C-14 -9 16 -9 36 0 C16 9 -14 9 -30 0 Z"
-                  fill="#0b5f86"
-                  fillOpacity="0.22"
-                />
-                <g className="bb-swimtail">
-                  <path
-                    d="M-30 0 L-48 -10 L-43 0 L-48 10 Z"
-                    fill="#0b5f86"
-                    fillOpacity="0.22"
-                  />
-                </g>
-              </g>
-            </g>
-            {/* jejak air di belakang sirip */}
-            <path
-              d="M-2 2 Q -22 0 -52 3"
-              stroke="#ffffff"
-              strokeOpacity="0.5"
-              strokeWidth="1.6"
-              fill="none"
-              strokeLinecap="round"
-            />
-            <path
-              d="M0 4 Q -14 5 -34 7"
-              stroke="#ffffff"
-              strokeOpacity="0.28"
-              strokeWidth="1.2"
-              fill="none"
-              strokeLinecap="round"
-            />
-            <ellipse cx="6" cy="2.5" rx="11" ry="1.8" fill="#ffffff" fillOpacity="0.4" />
-            {/* sirip punggung (kecil, proporsional dengan badan) */}
-            <path
-              d="M0 2.5 C1.5 -1 4 -5 8 -7.5 C8.4 -4 9.5 -1 12 2.5 Z"
-              fill="#2f6f93"
-              fillOpacity="0.92"
-            />
-            <path
-              d="M2 1.5 C3.5 -1 5.5 -3.5 7.5 -5.5"
-              stroke="#ffffff"
-              strokeOpacity="0.4"
-              strokeWidth="0.9"
-              fill="none"
-              strokeLinecap="round"
-            />
+      <g ref={root} opacity="0">
+        <g ref={shadow}>
+          <path d="M-30 0 C-14 -9 16 -9 36 0 C16 9 -14 9 -30 0 Z" fill="#0b5f86" fillOpacity="0.28" />
+          <g ref={tail}>
+            <path d="M-30 0 L-48 -10 L-43 0 L-48 10 Z" fill="#0b5f86" fillOpacity="0.28" />
           </g>
         </g>
+        {/* jejak air di belakang sirip */}
+        <path d="M-2 2 Q -22 0 -52 3" stroke="#ffffff" strokeOpacity="0.5" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+        <path d="M0 4 Q -14 5 -34 7" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+        {/* sirip punggung */}
+        <path d="M0 2.5 C1.5 -1 4 -5 8 -7.5 C8.4 -4 9.5 -1 12 2.5 Z" fill="#2f6f93" fillOpacity="0.92" />
       </g>
     </g>
   );
 };
 
-const wl = (v: number) => ({ ["--wl" as string]: `${v}px` } as React.CSSProperties);
+/* ============================================================
+   PERAHU NELAYAN (jukung bercadik)
+   part="body"  : perahunya
+   part="light" : lampu petromaks, digambar di atas lapisan malam
+   ============================================================ */
+const Boat: React.FC<{
+  part: "body" | "light";
+  y: number;
+  s: number;
+  dir: 1 | -1;
+  duration: number;
+  delay: number;
+  sail: string;
+}> = ({ part, y, s, dir, duration, delay, sail }) => (
+  <g
+    className="bb-boat"
+    style={cv({
+      animationDuration: `${duration}s`,
+      animationDelay: `${delay}s`,
+      "--x0": dir === 1 ? "-260px" : "2620px",
+      "--x1": dir === 1 ? "2620px" : "-260px",
+    })}
+  >
+    <g transform={`translate(0 ${y}) scale(${dir * s} ${s})`}>
+      {part === "body" && (
+        <>
+          {/* jejak buih di belakang perahu */}
+          <g className="bb-wake" stroke="#ffffff" strokeLinecap="round" fill="none">
+            <path d="M-95 8 q -40 -6 -80 0 t -90 2" strokeWidth="4" strokeDasharray="30 18" />
+            <path d="M-80 20 q -50 6 -100 2 t -70 6" strokeWidth="3" strokeDasharray="18 22" opacity="0.7" />
+          </g>
+          {/* bayangan di air */}
+          <ellipse cx="0" cy="22" rx="110" ry="10" fill="#0b5f86" opacity="0.25" />
+        </>
+      )}
+
+      {/* perahu mengangguk mengikuti ombak */}
+      <g className="bb-boatbob" style={{ animationDelay: `${delay}s` }}>
+        {part === "body" ? (
+          <>
+            {/* tiang dan layar yang menggembung tertiup angin */}
+            <path d="M-4 -4 L-4 -150" stroke="#5f3b20" strokeWidth="5" strokeLinecap="round" />
+            <g className="bb-sail">
+              <path d="M0 -146 Q 66 -100 78 -30 Q 36 -40 0 -32 Z" fill={sail} />
+              <path d="M0 -108 Q 40 -86 60 -66 M0 -70 Q 36 -58 72 -46" stroke="#ffffff" strokeWidth="3" fill="none" opacity="0.55" />
+            </g>
+            <path d="M-4 -150 L22 -143 L-4 -136 Z" fill="#e63946" />
+
+            {/* nelayan bercaping yang sedang memancing */}
+            <path d="M-52 -6 Q -52 -34 -42 -36 Q -30 -34 -30 -6 Z" fill="#1d4e89" />
+            <circle cx="-41" cy="-42" r="8" fill="#c98b5a" />
+            <path d="M-60 -44 L-41 -60 L-22 -44 Z" fill="#d9a441" />
+            <g className="bb-rod">
+              <path d="M-38 -26 L-118 -70" stroke="#5f3b20" strokeWidth="2.5" strokeLinecap="round" />
+              <path d="M-118 -70 Q -136 -30 -140 14" stroke="#ffffff" strokeWidth="1.2" fill="none" />
+            </g>
+
+            {/* lambung perahu */}
+            <path d="M-96 -16 Q -82 -8 -60 -6 L66 -6 Q 92 -10 118 -34 Q 106 8 70 18 L-62 18 Q -86 12 -96 -16 Z" fill="#f4f1e8" />
+            <path d="M-82 4 Q 0 12 96 -4 Q 86 14 70 18 L-62 18 Q -76 14 -82 4 Z" fill="#1d6fb8" />
+            <path d="M-92 -10 Q 0 4 112 -24" stroke="#e63946" strokeWidth="4" fill="none" />
+
+            {/* cadik bambu */}
+            <path d="M-50 4 L-66 30 M50 4 L66 30" stroke="#7a5230" strokeWidth="4" strokeLinecap="round" />
+            <path d="M-100 28 Q 0 36 104 26" stroke="#b98a52" strokeWidth="6" fill="none" strokeLinecap="round" />
+          </>
+        ) : (
+          <g className="bb-lamp">
+            <circle cx="62" cy="-24" r="46" fill="url(#bb-lampglow)" />
+            <circle cx="62" cy="-24" r="6" fill="#fff3b0" />
+            <path d="M36 28 h 52 M44 38 h 36 M52 48 h 20" stroke="#ffd166" strokeWidth="3" strokeLinecap="round" opacity="0.7" />
+          </g>
+        )}
+      </g>
+    </g>
+  </g>
+);
+
+// Makin bawah (y besar) = makin dekat = makin besar
+const BOATS = [
+  // jauh: kecil, pelan, ke kiri. y di bawah pulau kanan supaya tidak "naik" ke pasir
+  { y: 1058, s: 0.4, dir: -1 as const, duration: 130, delay: -40, sail: "#2a9d8f" },
+  // dekat: besar, ke kanan. Berada di depan semua ikan
+  { y: 1275, s: 1.05, dir: 1 as const, duration: 65, delay: -22, sail: "#ff8c42" },
+];
 
 const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useFishClock(rootRef);
+
   return (
     <div
+      ref={rootRef}
       className={className}
       style={{
         position: "absolute",
@@ -820,65 +924,78 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
         zIndex: 0,
         overflow: "hidden",
         pointerEvents: "none",
+        containerType: "size", // dipakai untuk posisi pantulan bulan
       }}
       aria-hidden="true"
     >
       <style>{`
-        .bb-sway { animation: bb-sway 6.5s ease-in-out infinite alternate; transform-origin: 0 0; }
-        @keyframes bb-sway {
-          0% { transform: rotate(-1.6deg); }
-          100% { transform: rotate(2deg); }
-        }
-        .bb-frond { animation: bb-frond 3.6s ease-in-out infinite alternate; transform-origin: 0 0; }
+        /* rumput & daun besar: hembusan tidak beraturan */
+        .bb-frond { animation: bb-frond 5.3s ease-in-out infinite; transform-origin: 0 0; }
         @keyframes bb-frond {
-          0% { transform: rotate(-4deg); }
-          100% { transform: rotate(5deg); }
+          0%, 100% { transform: rotate(-2deg) skewX(0deg); }
+          19% { transform: rotate(4deg) skewX(-3deg); }
+          34% { transform: rotate(1deg) skewX(1deg); }
+          57% { transform: rotate(6deg) skewX(-4deg); }
+          78% { transform: rotate(-3deg) skewX(2deg); }
         }
-        .bb-leaf { animation: bb-leaf 5s ease-in-out infinite alternate; }
+        .bb-leaf { animation: bb-leaf 7.4s ease-in-out infinite; }
         @keyframes bb-leaf {
-          0% { transform: rotate(-1.5deg); }
-          100% { transform: rotate(2deg); }
+          0%, 100% { transform: rotate(-1deg) skewX(0deg); }
+          23% { transform: rotate(1.8deg) skewX(-1.6deg); }
+          41% { transform: rotate(0.3deg) skewX(0.6deg); }
+          66% { transform: rotate(2.4deg) skewX(-2deg); }
+          84% { transform: rotate(-1.6deg) skewX(1deg); }
         }
-        .bb-w1 { animation: bb-wave 22s linear infinite; }
-        .bb-w2 { animation: bb-wave 16s linear infinite reverse; }
-        .bb-w3 { animation: bb-wave 12s linear infinite; }
-        .bb-w4 { animation: bb-wave 9s linear infinite reverse; }
-        .bb-w5 { animation: bb-wave 7s linear infinite; }
-        @keyframes bb-wave { to { transform: translateX(var(--wl)); } }
-        .bb-bobwater { animation: bb-bobwater 5.5s ease-in-out infinite alternate; }
-        @keyframes bb-bobwater {
-          0% { transform: translateY(-5px); }
-          100% { transform: translateY(7px); }
+        /* ---------- OMBAK ---------- */
+        .bb-drift { animation: bb-drift linear infinite; }
+        @keyframes bb-drift { to { transform: translateX(calc(var(--wl) * -1)); } }
+        .bb-swell { animation: bb-swell ease-in-out infinite; }
+        @keyframes bb-swell {
+          0%, 100% { transform: translateY(0) scaleY(1); }
+          28% { transform: translateY(-7px) scaleY(1.012); }
+          53% { transform: translateY(1px) scaleY(0.995); }
+          76% { transform: translateY(8px) scaleY(0.988); }
         }
-        .bb-foam { animation: bb-foam 8s ease-in-out infinite; }
-        @keyframes bb-foam {
-          0%, 100% { transform: translateY(16px); opacity: .5; }
-          50% { transform: translateY(-18px); opacity: .9; }
+        /* air menyapu pasir: naik cepat, surut pelan */
+        .bb-wash { animation: bb-wash 7.5s infinite; }
+        @keyframes bb-wash {
+          0% { transform: translateY(34px); opacity: 0; animation-timing-function: cubic-bezier(.2,.7,.3,1); }
+          12% { opacity: 1; }
+          38% { transform: translateY(-34px); opacity: .95; animation-timing-function: cubic-bezier(.45,0,.8,.6); }
+          100% { transform: translateY(30px); opacity: 0; }
         }
+
+        /* ---------- PERAHU ---------- */
+        .bb-boat { animation: bb-boat linear infinite; }
+        @keyframes bb-boat { from { transform: translateX(var(--x0)); } to { transform: translateX(var(--x1)); } }
+        .bb-boatbob { animation: bb-boatbob 6.3s ease-in-out infinite; }
+        @keyframes bb-boatbob {
+          0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+          22% { transform: translateY(-7px) rotate(1deg); }
+          47% { transform: translateY(1px) rotate(2.6deg); }
+          71% { transform: translateY(6px) rotate(-0.4deg); }
+        }
+        .bb-sail { animation: bb-sail 3.7s ease-in-out infinite alternate; transform-origin: 0px -90px; }
+        @keyframes bb-sail { from { transform: scaleX(0.9) skewY(-1deg); } to { transform: scaleX(1.08) skewY(1.5deg); } }
+        .bb-rod { animation: bb-rod 4.4s ease-in-out infinite; transform-origin: -38px -26px; }
+        @keyframes bb-rod { 0%, 70%, 100% { transform: rotate(0deg); } 80% { transform: rotate(9deg); } 88% { transform: rotate(-3deg); } }
+        .bb-wake path { animation: bb-wake 1.6s linear infinite; }
+        @keyframes bb-wake { to { stroke-dashoffset: -48; } }
+        .bb-lamp { animation: bb-lamp 2.3s ease-in-out infinite alternate; }
+        @keyframes bb-lamp { from { opacity: .75; } to { opacity: 1; } }
+
         .bb-sparkle { animation: bb-sparkle 3.4s ease-in-out infinite; }
         @keyframes bb-sparkle {
           0%, 100% { opacity: 0; }
           50% { opacity: .8; }
         }
-        .bb-sun-wrap {
-          transform-box: fill-box;
-          transform-origin: 683px 461px;
-          transition: opacity 800ms ease;
-        }
-        .bb-night-overlay {
-          position: absolute;
-          inset: 0;
-          z-index: 1;
-          pointer-events: none;
-          opacity: 0;
-          background: linear-gradient(
-            to bottom,
-            rgba(5, 12, 34, 0.84) 0%,
-            rgba(8, 22, 48, 0.76) 54%,
-            rgba(5, 21, 37, 0.72) 100%
-          );
-          transition: opacity 800ms ease;
-        }
+        /* ---------- TRANSISI SIANG <-> MALAM ---------- */
+        .bb-sun-wrap { transition: transform 3s cubic-bezier(.5,0,.3,1), opacity 2.4s ease .5s; }
+        .bb-tint, .bb-lights { opacity: 0; transition: opacity 2.6s ease; }
+        /* langit senja muncul sebentar di tengah peralihan */
+        .bb-dusk { opacity: 0; animation: bb-dawn 3s ease-in-out; }
+        @keyframes bb-dawn { 50% { opacity: .85; } }
+        @keyframes bb-dusk { 45% { opacity: .95; } }
         .bb-night-sky {
           position: absolute;
           inset: 0;
@@ -886,7 +1003,35 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
           overflow: hidden;
           pointer-events: none;
           opacity: 0;
-          transition: opacity 800ms ease;
+          transition: opacity 1.8s ease;
+        }
+        .bb-reflect {
+          position: absolute;
+          top: calc(50% + 165 * max(100cqw / 2353, 100cqh / 1568));
+          right: clamp(24px, 9vw, 140px);
+          width: clamp(48px, 6vw, 92px);
+          height: 22%;
+          background: repeating-linear-gradient(to bottom, rgba(255,242,196,.75) 0 2px, transparent 2px 11px);
+          -webkit-mask-image: radial-gradient(closest-side, #000, transparent);
+          mask-image: radial-gradient(closest-side, #000, transparent);
+          animation: bb-reflect 3.2s ease-in-out infinite alternate;
+        }
+        @keyframes bb-reflect { from { transform: scaleX(.75); background-position-y: 0; } to { transform: scaleX(1.2); background-position-y: 11px; } }
+        .bb-meteor {
+          position: absolute;
+          top: 14%;
+          left: 62%;
+          width: 110px;
+          height: 2px;
+          border-radius: 2px;
+          background: linear-gradient(to left, transparent, #fff);
+          opacity: 0;
+          animation: bb-meteor 9s ease-in 3s infinite;
+        }
+        @keyframes bb-meteor {
+          0% { transform: translate(0, 0) rotate(-24deg); opacity: 0; }
+          3% { opacity: 1; }
+          11%, 100% { transform: translate(-260px, 116px) rotate(-24deg); opacity: 0; }
         }
         .bb-star {
           position: absolute;
@@ -903,14 +1048,19 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
           height: auto;
           overflow: visible;
           filter: drop-shadow(0 0 22px rgba(224, 236, 255, 0.55));
+          transform: translateY(45vh) rotate(-40deg);
+          transition: transform 3s cubic-bezier(.25,.8,.3,1);
         }
         @keyframes bb-star-twinkle {
           from { opacity: 0.35; transform: scale(0.8); }
           to { opacity: 1; transform: scale(1.2); }
         }
-        .portfolio-app[data-theme='night'] .bb-sun-wrap { opacity: 0; }
-        .portfolio-app[data-theme='night'] .bb-night-overlay { opacity: 1; }
+        .portfolio-app[data-theme='night'] .bb-sun-wrap { opacity: 0; transform: translateY(620px); }
+        .portfolio-app[data-theme='night'] .bb-tint,
+        .portfolio-app[data-theme='night'] .bb-lights { opacity: 1; }
+        .portfolio-app[data-theme='night'] .bb-dusk { animation-name: bb-dusk; }
         .portfolio-app[data-theme='night'] .bb-night-sky { opacity: 1; }
+        .portfolio-app[data-theme='night'] .bb-moon { transform: none; }
         .bb-sun-core {
           animation: bb-sun-core 9s ease-in-out infinite alternate;
           transform-box: fill-box;
@@ -1016,146 +1166,11 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
           100% { transform: translateY(0.03px); }
         }
 
-        /* ============================================================
-           IKAN MELOMPAT
-           Lompatan = 7% pertama dari siklus (24 dtk -> sekitar 1,7 dtk),
-           sisanya ikan di bawah air. Jadwal tiap ikan digilir lewat
-           animation-delay sehingga tidak ada lompatan yang bersamaan.
-           X: gerak lurus | Y: parabola (naik ease-out, turun ease-in)
-           Rotasi: hidung naik -> datar di puncak -> hidung turun
-           ============================================================ */
-        .bb-fx { animation: bb-fx linear infinite; }
-        @keyframes bb-fx {
-          0%   { transform: translateX(0); opacity: 1; }
-          7%   { transform: translateX(var(--dx)); opacity: 1; }
-          7.01%, 100% { transform: translateX(var(--dx)); opacity: 0; }
-        }
-        .bb-fy { animation: bb-fy linear infinite; }
-        @keyframes bb-fy {
-          0% {
-            transform: translateY(var(--sink));
-            animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
-          }
-          3.5% {
-            transform: translateY(calc(var(--h) * -1));
-            animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
-          }
-          7%, 100% { transform: translateY(var(--sink)); }
-        }
-        .bb-fr { animation: bb-fr linear infinite; transform-origin: 0px 0px; }
-        @keyframes bb-fr {
-          0%  { transform: rotate(var(--a0)); }
-          3.5%  { transform: rotate(0deg); }
-          7%, 100% { transform: rotate(var(--a1)); }
-        }
-
-        /* Badan meliuk berantai (kepala -> badan -> ekor) */
-        .bb-wa { animation: bb-wa ease-in-out infinite alternate; }
-        .bb-wb { animation: bb-wb ease-in-out infinite alternate; }
-        .bb-wc { animation: bb-wc ease-in-out infinite alternate; }
-        @keyframes bb-wa { 0% { transform: rotate(-2.5deg); } 100% { transform: rotate(2.5deg); } }
-        @keyframes bb-wb { 0% { transform: rotate(-7deg); }   100% { transform: rotate(7deg); } }
-        @keyframes bb-wc { 0% { transform: rotate(-17deg); }  100% { transform: rotate(17deg); } }
-
-        /* Sirip "sayap" ikan terbang */
-        .bb-wing { animation: bb-wing 0.34s ease-in-out infinite alternate; }
-        @keyframes bb-wing {
-          0% { transform: rotate(-3deg); }
-          100% { transform: rotate(5deg); }
-        }
-
-        /* Cincin riak di permukaan air */
-        .bb-ring { opacity: 0; transform-box: fill-box; transform-origin: center; animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1); animation-iteration-count: infinite; }
-        .bb-ring-out { animation-name: bb-ring-out; }
-        .bb-ring-in { animation-name: bb-ring-in; }
-        @keyframes bb-ring-out {
-          0%   { transform: scale(0.2); opacity: 0.95; }
-          6%   { transform: scale(1);   opacity: 0.55; }
-          11%, 100% { transform: scale(1.8); opacity: 0; }
-        }
-        @keyframes bb-ring-in {
-          0%, 6.9% { transform: scale(0.2); opacity: 0; }
-          7%  { transform: scale(0.2); opacity: 0.95; }
-          13%  { transform: scale(1);   opacity: 0.55; }
-          18%, 100% { transform: scale(1.8); opacity: 0; }
-        }
-
-        /* Mahkota percikan air */
-        .bb-crown { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; animation-timing-function: ease-out; animation-iteration-count: infinite; }
-        .bb-crown-out { animation-name: bb-crown-out; }
-        .bb-crown-in { animation-name: bb-crown-in; }
-        @keyframes bb-crown-out {
-          0%   { transform: scale(0.5, 0.1); opacity: 0; }
-          0.75% { transform: scale(0.9, 0.7); opacity: 0.95; }
-          2.25% { transform: scale(1.1, 1.15); opacity: 0.9; }
-          5%, 100% { transform: scale(1, 0.2); opacity: 0; }
-        }
-        @keyframes bb-crown-in {
-          0%, 7% { transform: scale(0.5, 0.1); opacity: 0; }
-          7.75% { transform: scale(0.9, 0.7); opacity: 0.95; }
-          9.25% { transform: scale(1.1, 1.15); opacity: 0.9; }
-          12%, 100% { transform: scale(1, 0.2); opacity: 0; }
-        }
-
-        /* Tetesan air melayang (parabola kecil) */
-        .bb-drop { opacity: 0; animation-iteration-count: infinite; }
-        .bb-drop-out { animation-name: bb-drop-out; }
-        .bb-drop-in { animation-name: bb-drop-in; }
-        @keyframes bb-drop-out {
-          0% {
-            transform: translate(0, 0); opacity: 1;
-            animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
-          }
-          2.5% {
-            transform: translate(calc(var(--sx) * 0.55), var(--sy)); opacity: 1;
-            animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
-          }
-          5.5%, 100% { transform: translate(var(--sx), 0px); opacity: 0; }
-        }
-        @keyframes bb-drop-in {
-          0%, 6.9% { transform: translate(0, 0); opacity: 0; }
-          7% {
-            transform: translate(0, 0); opacity: 1;
-            animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
-          }
-          9.5% {
-            transform: translate(calc(var(--sx) * 0.55), var(--sy)); opacity: 1;
-            animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
-          }
-          12.5%, 100% { transform: translate(var(--sx), 0px); opacity: 0; }
-        }
-
-        /* ============================================================
-           IKAN BERENANG (sirip + bayangan + jejak air)
-           ============================================================ */
-        .bb-swim { animation: bb-swim linear infinite; }
-        @keyframes bb-swim {
-          0%   { transform: translateX(0); opacity: 0; }
-          10%  { opacity: 1; }
-          90%  { opacity: 1; }
-          100% { transform: translateX(var(--sx)); opacity: 0; }
-        }
-        .bb-swimbob { animation: bb-swimbob 2.6s ease-in-out infinite alternate; }
-        @keyframes bb-swimbob {
-          0%   { transform: translateY(-2px) rotate(-1deg); }
-          100% { transform: translateY(2px) rotate(1deg); }
-        }
-        .bb-swimwag { animation: bb-swimwag 1.1s ease-in-out infinite alternate; transform-origin: 0px 0px; }
-        @keyframes bb-swimwag {
-          0%   { transform: rotate(-2deg); }
-          100% { transform: rotate(2deg); }
-        }
-        .bb-swimtail { animation: bb-swimtail 0.55s ease-in-out infinite alternate; transform-origin: -30px 0px; }
-        @keyframes bb-swimtail {
-          0%   { transform: rotate(-14deg); }
-          100% { transform: rotate(14deg); }
-        }
-
         @media (prefers-reduced-motion: reduce) {
-          .bb-sway,.bb-frond,.bb-leaf,.bb-w1,.bb-w2,.bb-w3,.bb-w4,.bb-w5,
-          .bb-bobwater,.bb-foam,.bb-sparkle,.bb-sun-core,.bb-sun-corona,.bb-sun-ambient,.bb-haze,.bb-fly,
+          .bb-frond,.bb-leaf,.bb-drift,.bb-swell,.bb-wash,.bb-boatbob,.bb-sail,.bb-rod,
+          .bb-lamp,.bb-reflect,.bb-meteor,.bb-dusk,.bb-sparkle,.bb-sun-core,.bb-sun-corona,.bb-sun-ambient,.bb-haze,.bb-fly,
           .bb-alt,.bb-wi,.bb-wo,.bb-bodybob { animation: none !important; }
-          .bb-sun-wrap,.bb-night-overlay,.bb-night-sky { transition: none !important; }
+          .bb-sun-wrap,.bb-tint,.bb-lights,.bb-night-sky,.bb-moon { transition: none !important; }
           .bb-star { animation: none !important; }
           .bb-fishwrap { display: none; }
         }
@@ -1206,6 +1221,20 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
             <stop offset="0" stopColor="#a8d842" />
             <stop offset="1" stopColor="#3d9a1f" />
           </linearGradient>
+          <linearGradient id="bb-dusksky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#3b2a78" />
+            <stop offset="0.55" stopColor="#e0567a" />
+            <stop offset="1" stopColor="#ffb457" />
+          </linearGradient>
+          <linearGradient id="bb-nighttint" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#050c22" stopOpacity="0.82" />
+            <stop offset="0.55" stopColor="#081630" stopOpacity="0.68" />
+            <stop offset="1" stopColor="#051525" stopOpacity="0.66" />
+          </linearGradient>
+          <radialGradient id="bb-lampglow">
+            <stop offset="0" stopColor="#ffd166" stopOpacity="0.85" />
+            <stop offset="1" stopColor="#ffd166" stopOpacity="0" />
+          </radialGradient>
           <clipPath id="bb-seaclip">
             <rect x="0" y={HORIZON} width={W} height={H - HORIZON} />
           </clipPath>
@@ -1216,11 +1245,6 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
             <stop offset="0.35" stopColor="#3f7fc4" />
             <stop offset="0.58" stopColor="#cfe3f2" />
             <stop offset="1" stopColor="#ffffff" />
-          </linearGradient>
-          <linearGradient id="bb-fish-tropical" gradientUnits="userSpaceOnUse" x1="0" y1="-30" x2="0" y2="26">
-            <stop offset="0" stopColor="#ff7a1a" />
-            <stop offset="0.5" stopColor="#ffb02e" />
-            <stop offset="1" stopColor="#fff0b0" />
           </linearGradient>
           <linearGradient id="bb-fish-flying" gradientUnits="userSpaceOnUse" x1="0" y1="-12" x2="0" y2="10">
             <stop offset="0" stopColor="#2457b8" />
@@ -1263,6 +1287,9 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
           />
         </g>
 
+        {/* Langit senja (hanya tampak saat ganti mode) */}
+        <rect className="bb-dusk" width={W} height={HORIZON + 4} fill="url(#bb-dusksky)" />
+
         {/* Matahari: Sistem Pendaran Alami Multi-Layer */}
         <g id="bb-sun-system" className="bb-sun-wrap">
           {/* Pendaran Atmosfer Luas (Ambient Bloom, r=480) */}
@@ -1299,17 +1326,9 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
 
         <g clipPath="url(#bb-seaclip)">
           {/* Gelombang jauh */}
-          <g className="bb-bobwater">
-            <g className="bb-w1" style={wl(-520)}>
-              <path d={wavePath(985, 9, 520)} fill="#25c6e2" opacity="0.45" />
-            </g>
-          </g>
-          <g className="bb-bobwater" style={{ animationDelay: "-2s" }}>
-            <g className="bb-w2" style={wl(-420)}>
-              <path d={wavePath(1040, 10, 420)} fill="#1fb7dc" opacity="0.4" />
-            </g>
-          </g>
-
+          <Sea y={985} amp={9} wl={520} speed={24} swell={7.2} color="#25c6e2" opacity={0.45} />
+          <Sea y={1040} amp={11} wl={420} speed={-19} swell={6.1} color="#1fb7dc" opacity={0.4} />
+          <Boat part="body" {...BOATS[0]} />
         </g>
 
         {/* Pulau kanan (tidak dipotong, agar pohon terlihat penuh) */}
@@ -1333,17 +1352,8 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
 
         <g clipPath="url(#bb-seaclip)">
           {/* Gelombang tengah */}
-          <g className="bb-bobwater" style={{ animationDelay: "-1s" }}>
-            <g className="bb-w3" style={wl(-600)}>
-              <path d={wavePath(1075, 12, 600)} fill="#19b5e0" opacity="0.38" />
-            </g>
-          </g>
-          <g className="bb-bobwater" style={{ animationDelay: "-3s" }}>
-            <g className="bb-w4" style={wl(-480)}>
-              <path d={wavePath(1160, 14, 480)} fill="#5ff0fa" opacity="0.4" />
-            </g>
-          </g>
-
+          <Sea y={1075} amp={13} wl={600} speed={15} swell={5.6} color="#19b5e0" opacity={0.38} />
+          <Sea y={1160} amp={15} wl={480} speed={-12} swell={6.7} color="#5ff0fa" opacity={0.4} />
         </g>
 
         {/* Pulau kiri (tidak dipotong, agar pohon terlihat penuh) */}
@@ -1362,16 +1372,8 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
 
         <g clipPath="url(#bb-seaclip)">
           {/* Gelombang depan */}
-          <g className="bb-bobwater" style={{ animationDelay: "-2.5s" }}>
-            <g className="bb-w5" style={wl(-700)}>
-              <path d={wavePath(1235, 16, 700)} fill="#6df2fa" opacity="0.45" />
-            </g>
-          </g>
-          <g className="bb-bobwater" style={{ animationDelay: "-4s" }}>
-            <g className="bb-w2" style={wl(-560)}>
-              <path d={wavePath(1320, 14, 560)} fill="#9bf6f6" opacity="0.4" />
-            </g>
-          </g>
+          <Sea y={1235} amp={17} wl={700} speed={11} swell={5.1} color="#6df2fa" opacity={0.45} />
+          <Sea y={1320} amp={15} wl={560} speed={-9} swell={4.4} color="#9bf6f6" opacity={0.4} />
 
           {/* Kilauan air */}
           <g stroke="#ffffff" strokeWidth="4" strokeLinecap="round" fill="none">
@@ -1397,117 +1399,44 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
 
         {/* Ikan (di atas air, di bawah tepi pantai) */}
         <g className="bb-fishwrap">
-          {/* ---- Ikan berenang (sirip kecil + bayangan), bergerak pelan sepanjang waktu ---- */}
-          <Swimmer x={720} y={1112} s={1} dx={520} dur={22} delay={-4} />
-          <Swimmer x={1950} y={1155} s={1.2} dx={-620} dur={27} delay={-13} />
-          <Swimmer x={260} y={1272} s={1.5} dx={760} dur={31} delay={-21} />
+          {/* Ukuran ikan mengikuti kedalaman dan jauh lebih kecil dari perahu */}
+          <Swimmer x={820} y={1105} s={0.45} dx={260} dur={24} offset={0.2} />
+          <Swimmer x={1720} y={1150} s={0.6} dx={-300} dur={28} offset={0.55} />
+          <Swimmer x={420} y={1205} s={0.8} dx={380} dur={32} offset={0.7} />
 
-          {/* ---- Ikan melompat, digilir satu per satu (lihat SLOT di atas) ---- */}
+          {/* Ikan melompat, digilir satu per satu (lihat SLOT di atas) */}
+          {/* tuna: ikan terdekat */}
+          <Fish kind="tuna" x={1010} y={1190} s={0.48} dx={170} h={62} slot={SLOT.tunaMain} air={1.15} beat={4} />
 
-          {/* 1. Tuna utama */}
-          <Fish
-            kind="tuna"
-            x={1000}
-            y={1220}
-            s={1.4}
-            dx={380}
-            h={160}
-            cycle={CYCLE}
-            delay={jd(SLOT.tunaMain)}
-            a0={52}
-            a1={58}
-          />
-
-          {/* 2. Kawanan sarden (jauh, kecil, melompat berurutan dalam satu kelompok) */}
-          {[0, 1, 2, 3].map((i) => (
-            <Fish
-              key={`sar-${i}`}
-              kind="sardine"
-              x={1120 + i * 46}
-              y={1088 + (i % 2) * 10}
-              s={1}
-              dx={240 + i * 12}
-              h={72 - i * 7}
-              cycle={CYCLE}
-              delay={jd(SLOT.sardines) + i * 0.14}
-              a0={46}
-              a1={50}
-              wag={0.17}
-            />
+          {/* kawanan sarden: kecil, lompatan pendek berurutan */}
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Fish key={`sar-${i}`} kind="sardine" x={1230 + i * 22} y={1128 + (i % 3) * 6} s={0.32} dx={66 + (i % 2) * 12} h={24 - (i % 3) * 4} slot={SLOT.sardines + i * 0.13} air={0.7} beat={7} />
           ))}
 
-          {/* 3. Marlin besar, melompat tinggi ke kiri */}
-          <Fish
-            kind="marlin"
-            x={1900}
-            y={1190}
-            s={1.6}
-            dx={-540}
-            h={240}
-            cycle={CYCLE}
-            delay={jd(SLOT.marlin)}
-            a0={56}
-            a1={60}
-            wag={0.34}
-          />
+          {/* marlin: jauh di tengah laut */}
+          <Fish kind="marlin" x={1760} y={1108} s={0.4} dx={-200} h={80} slot={SLOT.marlin} air={1.35} beat={3} />
 
-          {/* 4. Ikan terbang: lompatan rendah & panjang */}
-          <Fish
-            kind="flying"
-            x={880}
-            y={1135}
-            s={1.5}
-            dx={640}
-            h={85}
-            cycle={CYCLE}
-            delay={jd(SLOT.flying)}
-            a0={34}
-            a1={38}
-            wag={0.3}
-          />
+          {/* ikan terbang: meluncur rendah berkelompok */}
+          {[0, 1, 2].map((i) => (
+            <Fish key={`fly-${i}`} kind="flying" x={860 + i * 34} y={1140 + i * 9} s={0.3} dx={250 + i * 18} h={24 + i * 3} slot={SLOT.flying + i * 0.18} air={1.5} beat={5} />
+          ))}
 
-          {/* 5. Ikan tropis oranye (diperkecil: s 1.3 -> 0.8) */}
-          <Fish
-            kind="tropical"
-            x={1380}
-            y={1285}
-            s={0.8}
-            dx={260}
-            h={105}
-            cycle={CYCLE}
-            delay={jd(SLOT.tropical)}
-            a0={54}
-            a1={58}
-            wag={0.2}
-          />
-
-          {/* 6. Tuna kecil di kejauhan, melompat ke kiri */}
-          <Fish
-            kind="tuna"
-            x={1720}
-            y={1075}
-            s={0.9}
-            dx={-300}
-            h={95}
-            cycle={CYCLE}
-            delay={jd(SLOT.tunaFar)}
-            a0={50}
-            a1={55}
-          />
+          {/* tuna kecil di kejauhan */}
+          <Fish kind="tuna" x={1420} y={1088} s={0.28} dx={-100} h={34} slot={SLOT.tunaFar} air={0.95} beat={5} />
         </g>
+
+        {/* Perahu nelayan yang lebih dekat */}
+        <Boat part="body" {...BOATS[1]} />
 
         {/* Tepi pantai */}
         <rect y="1330" width={W} height={H - 1330} fill="url(#bb-shore)" />
-        <g className="bb-foam">
-          <path
-            d={`M0 1380 Q 400 1350 800 1385 Q 1250 1425 1700 1375 Q 2050 1340 ${W} 1365`}
-            stroke="#ffffff"
-            strokeWidth="10"
-            strokeLinecap="round"
-            fill="none"
-            opacity="0.85"
-          />
-        </g>
+        {[0, -3.75].map((delay) => (
+          <g key={delay} className="bb-wash" style={{ animationDelay: `${delay}s` }}>
+            <path d={`${waveLine(1385, 14, 620, delay)} V 1470 H -620 Z`} fill="#bdf6f4" opacity="0.45" />
+            <path d={waveLine(1385, 14, 620, delay)} fill="none" stroke="#ffffff" strokeWidth="11" strokeLinecap="round" />
+            <path d={waveLine(1402, 12, 290, delay)} fill="none" stroke="#ffffff" strokeWidth="5" strokeLinecap="round" strokeDasharray="4 22 14 30" />
+          </g>
+        ))}
         <path
           d={`M0 ${H} L0 1490 Q 500 1450 1000 1485 Q 1500 1520 ${W} 1470 L${W} ${H} Z`}
           fill="#fbd7a3"
@@ -1581,11 +1510,19 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
           d={`M0 ${H} L0 1515 Q 500 1475 1100 1515 Q 1650 1555 2050 1505 L${W} 1510 L${W} ${H} Z`}
           fill="#F4F7FC"
         />
-        <rect y="1320" width={W} height={H - 1320 + 2} fill="url(#bb-blend-fade)" />
+
+        {/* Lapisan malam, lalu lampu-lampu di atasnya */}
+        <rect className="bb-tint" width={W} height={H} fill="url(#bb-nighttint)" />
+        <g className="bb-lights">
+          {BOATS.map((boat) => (
+            <Boat key={boat.y} part="light" {...boat} />
+          ))}
+        </g>
       </svg>
 
-      <div className="bb-night-overlay" />
       <div className="bb-night-sky">
+        <div className="bb-reflect" />
+        <span className="bb-meteor" />
         {NIGHT_STARS.map((star, index) => (
           <span
             key={index}

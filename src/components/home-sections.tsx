@@ -1,8 +1,18 @@
 // ============================================================
 // IMPORT
 // ============================================================
-import { useState, useRef, useEffect, type MouseEvent } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useState, useRef, useEffect, Fragment, type MouseEvent } from 'react';
+import {
+  motion,
+  AnimatePresence,
+  MotionConfig,
+  animate,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  type Variants,
+} from 'motion/react';
 import {
   ArrowUpRight,
   Code2,
@@ -50,6 +60,82 @@ function PortfolioTitle({ text }: { text: string }) {
       <span className="title-serif">{text.slice(i + 1)}</span>
     </>
   );
+}
+
+// ============================================================
+// ALAT ANIMASI (dipakai di About, Projects, dan Skills)
+// ============================================================
+
+// Efek miring 3D mengikuti mouse
+function useTilt(strength = 8) {
+  const reduceMotion = useReducedMotion();
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const rotateX = useSpring(x, { stiffness: 150, damping: 16 });
+  const rotateY = useSpring(y, { stiffness: 150, damping: 16 });
+
+  return {
+    style: { rotateX, rotateY, transformPerspective: 1000 },
+    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+      if (reduceMotion || event.pointerType !== 'mouse') return;
+      const box = event.currentTarget.getBoundingClientRect();
+      y.set(((event.clientX - box.left) / box.width - 0.5) * strength);
+      x.set(((event.clientY - box.top) / box.height - 0.5) * -strength);
+    },
+    onPointerLeave: () => {
+      x.set(0);
+      y.set(0);
+    },
+  };
+}
+
+// Judul yang hurufnya melompat naik satu per satu
+function LetterTitle({ text, className }: { text: string; className: string }) {
+  return (
+    <motion.h2
+      aria-label={text}
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, amount: 0.6 }}
+      transition={{ staggerChildren: 0.06 }}
+      className={className}
+    >
+      {text.split('').map((letter, i) => (
+        <motion.span
+          key={i}
+          aria-hidden="true"
+          className="inline-block"
+          variants={{
+            hidden: { opacity: 0, y: 60, rotate: 25 },
+            show: { opacity: 1, y: 0, rotate: 0, transition: { type: 'spring', stiffness: 240, damping: 13 } },
+          }}
+          whileHover={{ y: -10, rotate: -8 }}
+        >
+          {letter}
+        </motion.span>
+      ))}
+    </motion.h2>
+  );
+}
+
+// Angka yang menghitung naik saat terlihat
+function CountUp({ value }: { value: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const isVisible = useInView(ref, { once: true });
+  const [shown, setShown] = useState(0);
+
+  useEffect(() => {
+    if (!isVisible) return;
+    const controls = animate(0, value, {
+      duration: 1.4,
+      delay: 0.3,
+      ease: 'easeOut',
+      onUpdate: (latest) => setShown(Math.round(latest)),
+    });
+    return () => controls.stop();
+  }, [isVisible, value]);
+
+  return <span ref={ref}>{shown}</span>;
 }
 
 // ============================================================
@@ -418,7 +504,10 @@ export function About() {
   const { language, t } = useLanguage();
   const config = language === 'id' ? APP_CONFIG : APP_CONFIG_EN;
 
+  const tilt = useTilt(18);
+
   return (
+    <MotionConfig reducedMotion="user">
     <section
       id="about"
       className="relative isolate overflow-hidden pt-20 md:pt-32 pb-24 md:pb-36 px-6 bg-background"
@@ -454,7 +543,35 @@ export function About() {
             animate={{ x: [0, -10, 0], y: [0, 14, 0], scale: [1, 1.06, 1] }}
             transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
           />
+          {/* Cincin putus-putus + lencana yang mengorbit foto */}
           <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 m-auto aspect-square w-[88%] rounded-full border-2 border-dashed border-primary/40 lg:w-[102%] lg:-translate-x-[1%]"
+            animate={{ rotate: 360 }}
+            transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
+          >
+            {[
+              { Icon: Code2, position: 'left-1/2 top-0' },
+              { Icon: PenTool, position: 'left-[93.3%] top-3/4' },
+              { Icon: Sparkles, position: 'left-[6.7%] top-3/4' },
+            ].map(({ Icon, position }, i) => (
+              <div key={i} className={`absolute -ml-6 -mt-6 h-12 w-12 ${position}`}>
+                {/* diputar balik supaya ikonnya tetap tegak */}
+                <motion.div
+                  className="flex h-full w-full items-center justify-center rounded-2xl bg-surface-white text-primary shadow-xl"
+                  animate={{ rotate: -360 }}
+                  transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
+                >
+                  <Icon size={22} />
+                </motion.div>
+              </div>
+            ))}
+          </motion.div>
+
+          <motion.div
+            onPointerMove={tilt.onPointerMove}
+            onPointerLeave={tilt.onPointerLeave}
+            style={tilt.style}
             className="relative z-10 mx-auto aspect-square w-3/4 overflow-hidden rounded-full border-8 border-surface-white bg-surface-white shadow-2xl lg:w-full"
             animate={{ y: [0, -8, 0] }}
             transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
@@ -494,19 +611,48 @@ export function About() {
             {t('TENTANG SAYA', 'ABOUT ME')}
           </motion.div>
 
-          {/* Judul (kata terakhir berwarna biru) */}
+          {/* Judul: kata naik satu per satu, kata terakhir diberi garis bawah */}
           <motion.h2
-            variants={{ hidden: { opacity: 0, y: 24 }, visible: { opacity: 1, y: 0 } }}
-            transition={{ duration: 0.65, ease: 'easeOut' }}
-            className="font-black text-dark text-3xl sm:text-4xl md:text-5xl lg:text-6xl tracking-tighter leading-[1] mb-8"
+            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.09 } } }}
+            className="font-black text-dark text-3xl sm:text-4xl md:text-5xl lg:text-6xl tracking-tighter leading-[1.1] mb-8"
           >
-            {t('Lebih dari sekadar ', 'More than just a ')}
+            {t('Lebih dari sekadar', 'More than just a')
+              .split(' ')
+              .map((word, i) => (
+                <Fragment key={i}>
+                  <motion.span
+                    className="inline-block"
+                    variants={{
+                      hidden: { opacity: 0, y: 40, rotate: 8, filter: 'blur(8px)' },
+                      visible: { opacity: 1, y: 0, rotate: 0, filter: 'blur(0px)' },
+                    }}
+                    transition={{ duration: 0.6, ease: SMOOTH_EASE }}
+                  >
+                    {word}
+                  </motion.span>{' '}
+                </Fragment>
+              ))}
             <motion.span
-              className="inline-block text-primary"
-              animate={{ color: ['#250BF0', '#7C3AED', '#250BF0'] }}
-              transition={{ duration: 7, repeat: Infinity, ease: 'linear' }}
+              className="relative inline-block text-primary"
+              variants={{ hidden: { opacity: 0, scale: 0.3 }, visible: { opacity: 1, scale: 1 } }}
+              transition={{ type: 'spring', stiffness: 260, damping: 12 }}
             >
-              {t('Kreator.', 'Creator.')}
+              <motion.span
+                animate={{ color: ['#250BF0', '#7C3AED', '#250BF0'] }}
+                transition={{ duration: 7, repeat: Infinity, ease: 'linear' }}
+              >
+                {t('Kreator.', 'Creator.')}
+              </motion.span>
+              <svg aria-hidden="true" viewBox="0 0 200 20" preserveAspectRatio="none" className="absolute -bottom-2 left-0 h-3 w-full" fill="none">
+                <motion.path
+                  d="M3 14 C 50 4, 110 4, 197 11"
+                  stroke="currentColor"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  variants={{ hidden: { pathLength: 0 }, visible: { pathLength: 1 } }}
+                  transition={{ duration: 0.8, delay: 0.3 }}
+                />
+              </svg>
             </motion.span>
           </motion.h2>
 
@@ -528,9 +674,32 @@ export function About() {
               )}
             </motion.p>
           </div>
+
+          {/* Ringkasan juara dengan angka yang menghitung naik */}
+          <div className="mt-8 grid grid-cols-3 gap-3 sm:gap-4">
+            {[
+              { total: 2, label: t('Juara 1', '1st Place') },
+              { total: 1, label: t('Juara 2', '2nd Place') },
+              { total: 1, label: t('Juara 3', '3rd Place') },
+            ].map((item) => (
+              <motion.div
+                key={item.label}
+                variants={{ hidden: { opacity: 0, y: 30, scale: 0.7 }, visible: { opacity: 1, y: 0, scale: 1 } }}
+                transition={{ type: 'spring', stiffness: 220, damping: 14 }}
+                whileHover={{ y: -8, rotate: -3 }}
+                className="rounded-2xl border border-primary/15 bg-surface-white/80 px-2 py-4 text-center shadow-md backdrop-blur"
+              >
+                <p className="text-3xl font-black text-primary sm:text-4xl">
+                  <CountUp value={item.total} />×
+                </p>
+                <p className="text-xs font-bold uppercase tracking-wider text-muted">{item.label}</p>
+              </motion.div>
+            ))}
+          </div>
         </motion.div>
       </div>
     </section>
+    </MotionConfig>
   );
 }
 
@@ -611,6 +780,8 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
     ? project.githubLink
     : undefined;
 
+  const tilt = useTilt(7);
+
   const toggleLike = () => {
     const nextLiked = !liked;
     setLiked(nextLiked);
@@ -661,18 +832,38 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
           <ImageWithFallback
             src={project.image}
             alt={project.title}
-            className="block h-auto w-full"
+            className="block h-auto w-full transition-transform duration-700 ease-out group-hover:scale-110"
+          />
+
+          {/* Tirai yang terbuka saat gambar pertama kali terlihat */}
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 origin-top bg-accent"
+            initial={{ scaleY: 1 }}
+            whileInView={{ scaleY: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.8, delay: 0.25, ease: SMOOTH_EASE }}
+          />
+
+          {/* Kilau menyapu saat di-hover */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-white/40 blur-md transition-all duration-700 group-hover:left-[130%]"
           />
 
           {/* Label teknologi (maksimal 3) di atas gambar */}
           <div className="absolute bottom-4 left-4 right-4 flex flex-wrap gap-2">
-            {project.techStack.slice(0, 3).map((tech) => (
-              <span
+            {project.techStack.slice(0, 3).map((tech, i) => (
+              <motion.span
                 key={tech}
+                initial={{ opacity: 0, y: 20, scale: 0.5 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true }}
+                transition={{ type: 'spring', stiffness: 300, damping: 14, delay: 0.8 + i * 0.12 }}
                 className="px-3 py-1.5 bg-white/90 backdrop-blur-md text-primary text-xs font-bold rounded-full shadow-sm"
               >
                 {tech}
-              </span>
+              </motion.span>
             ))}
           </div>
         </div>
@@ -682,13 +873,18 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-100px' }}
-      transition={{ duration: 0.6, delay: index * 0.1 }}
-      className={`group relative flex h-full flex-col rounded-[2.5rem] border-[3px] p-6 transition-transform lg:p-8 ${
-        projectLink ? 'hover:-translate-y-2' : ''
-      } ${style.card}`}
+      initial={{ opacity: 0, y: 100, rotate: index % 2 === 0 ? -7 : 7, scale: 0.85 }}
+      whileInView={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ type: 'spring', stiffness: 80, damping: 14, delay: (index % 3) * 0.15 }}
+      className="h-full"
+    >
+    <motion.div
+      onPointerMove={tilt.onPointerMove}
+      onPointerLeave={tilt.onPointerLeave}
+      style={tilt.style}
+      whileHover={projectLink ? { y: -12 } : undefined}
+      className={`group relative flex h-full flex-col rounded-[2.5rem] border-[3px] p-6 shadow-sm transition-shadow duration-300 hover:shadow-2xl hover:shadow-primary/25 lg:p-8 ${style.card}`}
     >
       {projectLink ? (
         <a
@@ -771,6 +967,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
         </motion.button>
       </div>
     </motion.div>
+    </motion.div>
   );
 }
 
@@ -779,13 +976,28 @@ export function SelectedWorks() {
   const config = language === 'id' ? APP_CONFIG : APP_CONFIG_EN;
 
   return (
-    <section id="projects" className="py-20 md:py-32 px-6 bg-surface-white">
+    <MotionConfig reducedMotion="user">
+    <section id="projects" className="relative isolate overflow-hidden py-20 md:py-32 px-6 bg-surface-white">
+      {/* Bentuk dekoratif yang bergerak pelan */}
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-24 top-10 -z-10 h-72 w-72 rounded-full border-[36px] border-primary/10"
+        animate={{ y: [0, 40, 0], scale: [1, 1.12, 1] }}
+        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-20 bottom-24 -z-10 h-52 w-52 rounded-[3rem] bg-accent/20"
+        animate={{ rotate: 360 }}
+        transition={{ duration: 30, repeat: Infinity, ease: 'linear' }}
+      />
       <div className="max-w-7xl mx-auto">
         {/* Judul & deskripsi section */}
         <div className="mb-20 max-w-2xl">
-          <h2 className="font-black text-dark text-4xl md:text-5xl lg:text-7xl tracking-tighter leading-none mb-6">
-            PROJECTS
-          </h2>
+          <LetterTitle
+            text="PROJECTS"
+            className="font-black text-dark text-4xl md:text-5xl lg:text-7xl tracking-tighter leading-none mb-6"
+          />
           <p className="text-lg md:text-xl text-muted font-medium">
             {t(
               'Kumpulan proyek aplikasi dan website, termasuk Dapur Kuliner Pak Ndut serta proyek SMP Negeri 1 Loceret yang sedang disiapkan.',
@@ -802,6 +1014,7 @@ export function SelectedWorks() {
         </div>
       </div>
     </section>
+    </MotionConfig>
   );
 }
 
@@ -812,6 +1025,16 @@ export function SelectedWorks() {
 
 // Bentuk data satu karya desain (diambil dari appConfig)
 type Design = { id: string; title: string; category: string; year: string; image: string };
+
+// Posisi bintang dekoratif di section Designs
+const DESIGN_STARS = [
+  { left: '8%', top: '14%', size: 22 },
+  { left: '86%', top: '10%', size: 16 },
+  { left: '14%', top: '62%', size: 14 },
+  { left: '92%', top: '48%', size: 24 },
+  { left: '74%', top: '84%', size: 18 },
+  { left: '30%', top: '90%', size: 12 },
+];
 
 export function Designs() {
   const { language, t } = useLanguage();
@@ -830,21 +1053,58 @@ export function Designs() {
   const current = Math.min(active, Math.max(list.length - 1, 0));
   const go = (dir: -1 | 1) => setActive(Math.min(Math.max(current + dir, 0), list.length - 1));
 
+  // Ganti otomatis tiap 10 detik. Hitungan diulang setiap kartu berpindah,
+  // jadi selalu pas dengan garis waktu di bawah judul karya
   useEffect(() => {
     if (list.length < 2 || preview) return;
 
-    const interval = window.setInterval(() => {
-      setActive((index) => (Math.min(index, list.length - 1) + 1) % list.length);
-    }, 10000);
+    const timer = window.setTimeout(() => setActive((current + 1) % list.length), 10000);
 
-    return () => window.clearInterval(interval);
-  }, [list.length, preview]);
+    return () => window.clearTimeout(timer);
+  }, [current, list.length, preview]);
+
+  // Kartu "mekar" dari tumpukan saat galeri terlihat
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const isShown = useInView(galleryRef, { once: true, amount: 0.4 });
+  const tilt = useTilt(10);
+  const swiped = useRef(false); // supaya geseran tidak dianggap klik
 
   // Section disembunyikan jika belum ada data desain
   if (all.length === 0) return null;
 
   return (
-    <section id="designs" className="relative py-20 md:py-32 px-6 bg-dark text-surface-white overflow-hidden">
+    <MotionConfig reducedMotion="user">
+    <section id="designs" className="relative isolate py-20 md:py-32 px-6 bg-dark text-surface-white overflow-hidden">
+      {/* Latar mengikuti warna karya yang sedang di tengah */}
+      <AnimatePresence>
+        {list[current] && (
+          <motion.img
+            key={list[current].id}
+            src={list[current].image}
+            alt=""
+            aria-hidden="true"
+            initial={{ opacity: 0, scale: 1.3 }}
+            animate={{ opacity: 0.22, scale: 1.15 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 1.1 }}
+            className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover blur-3xl"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Bintang berkelap-kelip */}
+      {DESIGN_STARS.map((star, i) => (
+        <motion.span
+          key={i}
+          aria-hidden="true"
+          className="pointer-events-none absolute text-accent"
+          style={{ left: star.left, top: star.top }}
+          animate={{ opacity: [0.1, 0.9, 0.1], scale: [0.6, 1.2, 0.6], rotate: [0, 90, 180] }}
+          transition={{ duration: 3 + (i % 3), delay: i * 0.5, repeat: Infinity, ease: 'easeInOut' }}
+        >
+          <Sparkles size={star.size} />
+        </motion.span>
+      ))}
       {/* Cahaya warna di latar belakang */}
       <div className="designs-glow-blue absolute -top-32 -left-32 w-96 h-96 bg-primary rounded-full blur-3xl opacity-40"></div>
       <div className="designs-glow-neon absolute -bottom-32 -right-32 w-96 h-96 bg-accent rounded-full blur-3xl opacity-20"></div>
@@ -852,9 +1112,10 @@ export function Designs() {
       <div className="relative max-w-7xl mx-auto">
         {/* ---------- Judul & deskripsi ---------- */}
         <div className="text-center mb-12">
-          <h2 className="font-black text-4xl md:text-5xl lg:text-7xl tracking-tighter leading-none mb-6">
-            DESIGNS
-          </h2>
+          <LetterTitle
+            text="DESIGNS"
+            className="font-black text-4xl md:text-5xl lg:text-7xl tracking-tighter leading-none mb-6"
+          />
           <p className="text-xl text-surface-white/60 font-medium max-w-2xl mx-auto">
             {t(
               'Hasil desain poster, pamflet, dan materi visual yang pernah saya buat.',
@@ -873,54 +1134,115 @@ export function Designs() {
                 setFilter(c);
                 setActive(Math.floor((filteredDesigns.length - 1) / 2));
               }}
-              className={`px-5 py-2 rounded-full text-sm font-bold transition-colors ${
-                filter === c
-                  ? 'bg-accent text-dark'
-                  : 'bg-surface-white/10 text-surface-white/80 hover:bg-surface-white/20'
+              className={`relative px-5 py-2 rounded-full text-sm font-bold transition-colors ${
+                filter === c ? 'text-dark' : 'bg-surface-white/10 text-surface-white/80 hover:bg-surface-white/20'
               }`}
             >
-              {c === 'all' ? t('Semua', 'All') : c}
+              {/* Sorotan yang meluncur ke tombol terpilih */}
+              {filter === c && (
+                <motion.span
+                  layoutId="design-filter"
+                  className="absolute inset-0 rounded-full bg-accent"
+                  transition={{ type: 'spring', stiffness: 350, damping: 28 }}
+                />
+              )}
+              <span className="relative">{c === 'all' ? t('Semua', 'All') : c}</span>
             </button>
           ))}
         </div>
 
-        {/* ---------- Galeri 3D ---------- */}
-        <div className="relative h-[330px] min-[360px]:h-[350px] sm:h-[440px]" style={{ perspective: '1400px' }}>
-          {list.map((d, i) => {
-            const offset = i - current;   // 0 = tengah, negatif = kiri, positif = kanan
-            const abs = Math.abs(offset);
-            return (
-              <button
-                key={d.id ?? i}
-                // Kartu tengah: buka gambar penuh. Kartu samping: pindah ke tengah
-                onClick={() => (offset === 0 ? setPreview(d) : setActive(i))}
-                aria-label={d.title}
-                className="absolute top-0 left-1/2 w-[min(72vw,14rem)] sm:w-72 rounded-3xl bg-surface-white/10 border border-surface-white/20 backdrop-blur-md p-2 pt-7 shadow-2xl transition-all duration-500 ease-out"
-                style={{
-                  transform: `translateX(${-50 + offset * 78}%) rotateY(${offset * -30}deg) scale(${offset === 0 ? 1 : 0.86})`,
-                  zIndex: 10 - abs,
-                  opacity: abs > 2 ? 0 : 1 - abs * 0.3,
-                  pointerEvents: abs > 2 ? 'none' : 'auto',
-                }}
-              >
-                {/* Tiga titik di pojok seperti jendela browser */}
-                <div className="absolute top-2.5 left-4 flex gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-red-400"></span>
-                  <span className="w-2 h-2 rounded-full bg-yellow-300"></span>
-                  <span className="w-2 h-2 rounded-full bg-green-400"></span>
-                </div>
-                <ImageWithFallback
-                  src={d.image}
-                  alt={d.title}
-                  className="block h-auto w-full rounded-2xl"
-                />
-              </button>
-            );
-          })}
+        {/* ---------- Galeri 3D (bisa digeser dengan jari/mouse) ---------- */}
+        <motion.div
+          ref={galleryRef}
+          onPointerMove={tilt.onPointerMove}
+          onPointerLeave={tilt.onPointerLeave}
+          onPointerDown={() => (swiped.current = false)}
+          onDragStartCapture={(e: React.DragEvent) => e.preventDefault()} // gambar tidak ikut terseret
+          // ditandai saat masih digeser, karena klik terjadi sebelum onPanEnd
+          onPan={(_, info) => {
+            if (Math.abs(info.offset.x) > 10) swiped.current = true;
+          }}
+          onPanEnd={(_, info) => {
+            if (Math.abs(info.offset.x) < 50) return;
+            go(info.offset.x < 0 ? 1 : -1);
+          }}
+          style={{ ...tilt.style, touchAction: 'pan-y' }}
+        >
+          <div className="relative h-[330px] min-[360px]:h-[350px] sm:h-[440px]" style={{ perspective: '1400px' }}>
+            {list.map((d, i) => {
+              const offset = isShown ? i - current : 0; // 0 = tengah, negatif = kiri, positif = kanan
+              const abs = Math.abs(i - current);
+              const isCenter = i === current;
+              return (
+                <button
+                  key={d.id ?? i}
+                  // Kartu tengah: buka gambar penuh. Kartu samping: pindah ke tengah
+                  onClick={() => {
+                    if (swiped.current) return;
+                    if (isCenter) setPreview(d);
+                    else setActive(i);
+                  }}
+                  aria-label={d.title}
+                  className="group absolute top-0 left-1/2 w-[min(72vw,14rem)] sm:w-72 transition-all duration-700 ease-[cubic-bezier(0.34,1.45,0.64,1)]"
+                  style={{
+                    transform: `translateX(${-50 + offset * 78}%) translateY(${isShown ? abs * 14 : 120}px) rotateY(${offset * -30}deg) rotate(${offset * 4}deg) scale(${isCenter ? 1 : 0.84})`,
+                    zIndex: 10 - abs,
+                    opacity: !isShown || abs > 2 ? 0 : 1 - abs * 0.3,
+                    pointerEvents: abs > 2 ? 'none' : 'auto',
+                  }}
+                >
+                  {/* Kartu tengah melayang pelan */}
+                  <motion.div
+                    animate={isCenter ? { y: [0, -12, 0] } : { y: 0 }}
+                    transition={isCenter ? { duration: 4, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.4 }}
+                    className="relative overflow-hidden rounded-3xl p-[3px]"
+                  >
+                    {/* Bingkai cahaya berputar di kartu tengah */}
+                    {isCenter && (
+                      <motion.span
+                        aria-hidden="true"
+                        className="absolute -inset-1/2"
+                        style={{
+                          background:
+                            'conic-gradient(transparent 0deg, var(--color-accent) 80deg, transparent 160deg, var(--color-primary) 260deg, transparent 340deg)',
+                        }}
+                        animate={{ rotate: 360 }}
+                        transition={{ duration: 5, repeat: Infinity, ease: 'linear' }}
+                      />
+                    )}
+                    <div className="relative rounded-[calc(1.5rem-3px)] border border-surface-white/20 bg-dark/80 p-2 pt-7 shadow-2xl backdrop-blur-md">
+                      {/* Tiga titik di pojok seperti jendela browser */}
+                      <div className="absolute top-2.5 left-4 flex gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-red-400"></span>
+                        <span className="w-2 h-2 rounded-full bg-yellow-300"></span>
+                        <span className="w-2 h-2 rounded-full bg-green-400"></span>
+                      </div>
+                      <div className="relative overflow-hidden rounded-2xl">
+                        <ImageWithFallback
+                          src={d.image}
+                          alt={d.title}
+                          className="block h-auto w-full transition-transform duration-700 group-hover:scale-110"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-white/30 blur-md transition-all duration-700 group-hover:left-[130%]"
+                        />
+                      </div>
+                    </div>
+                  </motion.div>
+                </button>
+              );
+            })}
 
-          {/* Pantulan cahaya di bawah galeri */}
-          <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 w-2/3 h-10 bg-primary/50 blur-2xl rounded-full"></div>
-        </div>
+            {/* Pantulan cahaya di bawah galeri (berdenyut) */}
+            <motion.div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-6 left-1/4 w-1/2 h-10 bg-primary/50 blur-2xl rounded-full"
+              animate={{ scaleX: [1, 1.35, 1], opacity: [0.6, 1, 0.6] }}
+              transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+            />
+          </div>
+        </motion.div>
 
         {/* ---------- Keterangan karya + tombol panah ---------- */}
         {list[current] && (
@@ -933,10 +1255,36 @@ export function Designs() {
             </button>
 
             <div className="min-w-0 text-center">
-              <p className="break-words font-black text-base sm:text-2xl tracking-tight">{list[current].title}</p>
-              <p className="text-surface-white/60 font-medium mt-1">
-                {list[current].category} · {list[current].year}
-              </p>
+              {/* Judul lama keluar ke atas, judul baru masuk dari bawah */}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={list[current].id}
+                  initial={{ opacity: 0, y: 24, filter: 'blur(8px)' }}
+                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  exit={{ opacity: 0, y: -24, filter: 'blur(8px)' }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <p className="break-words font-black text-base sm:text-2xl tracking-tight">{list[current].title}</p>
+                  <p className="text-surface-white/60 font-medium mt-1">
+                    {list[current].category} · {list[current].year}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
+
+              {/* Garis waktu menuju karya berikutnya */}
+              {list.length > 1 && (
+                <div aria-hidden="true" className="mx-auto mt-3 h-1 w-32 overflow-hidden rounded-full bg-surface-white/10">
+                  {!preview && (
+                    <motion.div
+                      key={`${filter}-${current}`}
+                      className="h-full origin-left rounded-full bg-accent"
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 10, ease: 'linear' }}
+                    />
+                  )}
+                </div>
+              )}
             </div>
 
             <button
@@ -966,9 +1314,10 @@ export function Designs() {
               <X size={24} />
             </button>
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
+              initial={{ scale: 0.4, rotate: -12, opacity: 0 }}
+              animate={{ scale: 1, rotate: 0, opacity: 1 }}
+              exit={{ scale: 0.6, rotate: 8, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 220, damping: 20 }}
               onClick={(e) => e.stopPropagation()}
               className="max-w-3xl w-full max-h-[90svh] overflow-y-auto cursor-default text-center"
             >
@@ -983,6 +1332,7 @@ export function Designs() {
         )}
       </AnimatePresence>
     </section>
+    </MotionConfig>
   );
 }
 
@@ -1016,6 +1366,13 @@ const SKILL_GROUPS: SkillGroup[] = [
     title: ['Design', 'Design'],
     icon: PenTool,
     skills: ['Figma', 'Ibis Paint X', 'Infinite Design', 'Canva', 'PixelLab'],
+    skillLogos: {
+      Figma: '/assets/images/figma.webp',
+      'Ibis Paint X': '/assets/images/ibis-paint-x.webp',
+      'Infinite Design': '/assets/images/infinite-design.webp',
+      Canva: '/assets/images/canva.webp',
+      PixelLab: '/assets/images/pixellab.webp',
+    },
   },
   {
     title: ['IT & Infra', 'IT & Infra'],
@@ -1026,6 +1383,10 @@ const SKILL_GROUPS: SkillGroup[] = [
     title: ['Keahlian Lain', 'Other Skills'],
     icon: Zap,
     skills: ['Video Editing', 'UI/UX Design'],
+    skillLogos: {
+      'Video Editing': '/assets/images/capcut.webp',
+      'UI/UX Design': '/assets/images/figma.webp',
+    },
   },
 ];
 
@@ -1034,6 +1395,7 @@ function SkillCard({ group, index }: { group: SkillGroup; index: number }) {
   const { t } = useLanguage();
   const cardRef = useRef<HTMLDivElement>(null);
   const Icon = group.icon;
+  const tilt = useTilt(12);
 
   // Simpan posisi kursor ke CSS variable supaya cahaya mengikuti mouse
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
@@ -1045,57 +1407,138 @@ function SkillCard({ group, index }: { group: SkillGroup; index: number }) {
   };
 
   return (
-    // Animasi muncul dari bawah saat masuk layar (sekali saja)
+    // Kartu berputar masuk, lalu chip skill meletup satu per satu
     <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-80px' }}
-      transition={{ duration: 0.5, delay: index * 0.1 }}
+      initial="hidden"
+      whileInView="show"
+      viewport={{ once: true, amount: 0.2 }}
+      variants={{
+        hidden: { opacity: 0, y: 80, rotateY: -60, scale: 0.85 },
+        show: {
+          opacity: 1,
+          y: 0,
+          rotateY: 0,
+          scale: 1,
+          transition: {
+            type: 'spring',
+            stiffness: 80,
+            damping: 14,
+            delay: index * 0.15,
+            delayChildren: 0.35 + index * 0.15,
+            staggerChildren: 0.08,
+          },
+        },
+      }}
+      style={{ transformPerspective: 1000 }}
+      className="h-full"
     >
-      <div
-        ref={cardRef}
-        onMouseMove={handleMouseMove}
-        className="group relative h-full overflow-hidden rounded-[2rem] border border-gray-200 bg-white/80 p-8 text-dark shadow-sm transition-all duration-300 hover:-translate-y-2 hover:border-primary/30 hover:shadow-xl"
+      <motion.div
+        onPointerMove={tilt.onPointerMove}
+        onPointerLeave={tilt.onPointerLeave}
+        style={tilt.style}
+        whileHover={{ y: -10 }}
+        className="group relative h-full overflow-hidden rounded-[2rem] bg-gray-200 p-[2px] shadow-sm transition-shadow duration-300 hover:shadow-2xl"
       >
-        {/* Cahaya yang mengikuti kursor */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        {/* Garis tepi berwarna yang berputar saat di-hover */}
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-1/2 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
           style={{
             background:
-              'radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(44,168,196,0.14), transparent 70%)',
+              'conic-gradient(from 0deg, transparent 0deg, var(--color-primary) 90deg, transparent 180deg, var(--color-accent) 270deg, transparent 360deg)',
           }}
+          animate={{ rotate: 360 }}
+          transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
         />
 
-        <div className="relative">
-          {/* Ikon */}
-          <div className="mb-8 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-surface-white shadow-lg shadow-cyan-500/25 transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110">
-            <Icon size={26} strokeWidth={2} />
-          </div>
+        <div
+          ref={cardRef}
+          onMouseMove={handleMouseMove}
+          className="relative h-full overflow-hidden rounded-[calc(2rem-2px)] bg-white p-8 text-dark"
+        >
+          {/* Cahaya yang mengikuti kursor */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+            style={{
+              background:
+                'radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(44,168,196,0.18), transparent 70%)',
+            }}
+          />
 
-          {/* Judul grup */}
-          <h3 className="mb-6 text-xl font-black uppercase tracking-tight">
-            {t(group.title[0], group.title[1])}
-          </h3>
+          <div className="relative">
+            {/* Ikon melayang */}
+            <motion.div
+              animate={{ y: [0, -7, 0] }}
+              transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut', delay: index * 0.4 }}
+              className="mb-8"
+            >
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-surface-white shadow-lg shadow-cyan-500/25 transition-transform duration-500 group-hover:rotate-[360deg] group-hover:scale-110">
+                <Icon size={26} strokeWidth={2} />
+              </div>
+            </motion.div>
 
-          {/* Daftar skill sebagai chip (berubah hijau neon saat di-hover) */}
-          <div className="flex flex-wrap gap-2">
-            {group.skills.map((skill) => {
-              const logo = group.skillLogos?.[skill];
+            {/* Judul grup */}
+            <h3 className="mb-6 text-xl font-black uppercase tracking-tight">
+              {t(group.title[0], group.title[1])}
+            </h3>
 
-              return (
-                <span
-                  key={skill}
-                  className="inline-flex cursor-default items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3.5 py-1.5 text-sm font-medium text-dark/75 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent hover:bg-accent hover:text-dark"
-                >
-                  {logo && <img src={logo} alt="" aria-hidden="true" className="h-5 w-5 shrink-0 object-contain" />}
-                  {skill}
-                </span>
-              );
-            })}
+            {/* Daftar skill */}
+            <div className="flex flex-wrap gap-2">
+              {group.skills.map((skill) => {
+                const logo = group.skillLogos?.[skill];
+
+                return (
+                  <motion.span
+                    key={skill}
+                    variants={CHIP}
+                    whileHover={{ scale: 1.12, rotate: -4 }}
+                    className="inline-flex cursor-default items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3.5 py-1.5 text-sm font-medium text-dark/75 transition-colors duration-200 hover:border-accent hover:bg-accent hover:text-dark"
+                  >
+                    {logo && <img src={logo} alt="" aria-hidden="true" className="h-5 w-5 shrink-0 object-contain" />}
+                    {skill}
+                  </motion.span>
+                );
+              })}
+            </div>
           </div>
         </div>
-      </div>
+      </motion.div>
     </motion.div>
+  );
+}
+
+const CHIP: Variants = {
+  hidden: { opacity: 0, scale: 0, y: 16 },
+  show: { opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 320, damping: 14 } },
+};
+
+// Pita skill yang berjalan terus tanpa putus
+function SkillMarquee() {
+  const reduceMotion = useReducedMotion();
+  const skills = SKILL_GROUPS.flatMap((group) =>
+    group.skills.map((name) => ({ name, logo: group.skillLogos?.[name] }))
+  );
+
+  return (
+    <div aria-hidden="true" className="relative z-10 mt-14 -rotate-2 overflow-hidden bg-primary py-4 shadow-lg">
+      <motion.div
+        className="flex w-max"
+        animate={reduceMotion ? undefined : { x: ['0%', '-50%'] }}
+        transition={{ duration: 30, repeat: Infinity, ease: 'linear' }}
+      >
+        {/* daftar ditulis dua kali supaya sambungannya mulus */}
+        {[...skills, ...skills].map((skill, i) => (
+          <span key={i} className="mr-10 flex items-center gap-3 whitespace-nowrap text-lg font-black uppercase italic text-surface-white">
+            {skill.logo ? (
+              <img src={skill.logo} alt="" className="h-8 w-8 rounded-lg bg-white object-contain p-1" />
+            ) : (
+              <Sparkles size={20} className="text-accent" />
+            )}
+            {skill.name}
+          </span>
+        ))}
+      </motion.div>
+    </div>
   );
 }
 
@@ -1109,6 +1552,7 @@ export function Skills() {
   const { t } = useLanguage();
 
   return (
+    <MotionConfig reducedMotion="user">
     <section
       id="skills"
       className="relative overflow-hidden bg-background pt-20 text-dark md:pt-32"
@@ -1131,9 +1575,10 @@ export function Skills() {
       <div className="relative mx-auto max-w-7xl px-6 z-10">
         {/* ---------- Judul & deskripsi ---------- */}
         <div className="mx-auto mb-16 max-w-2xl text-center">
-          <h2 className="mb-6 text-4xl font-black leading-none tracking-tighter md:text-5xl lg:text-7xl">
-            SKILLS
-          </h2>
+          <LetterTitle
+            text="SKILLS"
+            className="mb-6 text-4xl font-black leading-none tracking-tighter md:text-5xl lg:text-7xl"
+          />
           <p className="text-lg font-medium text-muted md:text-xl">
             {t(
               'Teknologi, perangkat lunak, dan disiplin ilmu yang saya kuasai untuk membangun solusi digital.',
@@ -1150,10 +1595,13 @@ export function Skills() {
         </div>
       </div>
 
+      <SkillMarquee />
+
       {/* Panggung Padang Rumput Kucing (langit sore oranye): Full-Bleed dari tepi ke tepi layar */}
       <div className="relative w-full mt-16 md:mt-24 z-10">
         <InteractivePixelCat topColor={SUNSET_TOP} height={CAT_H} />
       </div>
     </section>
+    </MotionConfig>
   );
 }

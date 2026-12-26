@@ -1,8 +1,8 @@
 // ============================================================
 // IMPORT
 // ============================================================
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useRef, useState } from 'react';
+import { motion, AnimatePresence, useInView, useReducedMotion, useMotionValue, useSpring, MotionConfig, type Variants } from 'motion/react';
 import {
   Mail,
   Phone,
@@ -12,12 +12,7 @@ import {
   X,
   Trophy,
   Medal,
-  Code,
-  Globe,
-  Sparkles,
-  Palette,
-  Smartphone,
-  Monitor,
+  Send,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -278,86 +273,339 @@ export function Certificates() {
 // ============================================================
 // SECTION 2: SERVICES
 // ============================================================
+const SERVICE_ARTWORK = [
+  { src: '/assets/images/dapurkuliner.webp', position: '50% 44%' },
+  { src: '/assets/images/ndut1.webp', position: '50% 48%' },
+  { src: '/assets/images/ndut2.webp', position: '50% 52%' },
+  { src: '/assets/images/tempe.webp', position: '50% 48%' },
+  { src: '/assets/images/lotusposter.webp', position: '50% 68%' },
+  { src: '/assets/images/lotusposter.webp', position: '50% 48%' },
+] as const;
+
+// Posisi satu kartu: (x, y) = titik paku di dalam "papan"
+type PinSpot = {
+  x: number;
+  y: number;
+  rotate: number; // kemiringan kartu (derajat)
+  anchor: number; // letak paku pada lebar kartu (0 = kiri, 1 = kanan)
+};
+
+type Board = {
+  width: number;
+  height: number;
+  cardWidth: number;
+  cardHeight: number;
+  spots: PinSpot[];
+  ropes: string[]; // garis tali (path SVG), urut sesuai animasi
+};
+
+const PIN_OFFSET = 16; // jarak paku dari tepi atas kartu
+
+// Tiga kartu baris atas (sama persis untuk 5 maupun 6 layanan)
+const TOP_SPOTS: PinSpot[] = [
+  { x: 133, y: 72, rotate: -10, anchor: 0.56 },
+  { x: 367, y: 130, rotate: -7, anchor: 0.5 },
+  { x: 633, y: 110, rotate: 9, anchor: 0.66 },
+];
+const TOP_ROPES = [
+  'M133 72 C 205 15, 310 45, 367 130',
+  'M367 130 C 425 25, 560 30, 633 110',
+];
+
+// Desktop, 5 layanan (persis seperti gambar referensi)
+const DESKTOP_FIVE: Board = {
+  width: 700,
+  height: 630,
+  cardWidth: 182,
+  cardHeight: 240,
+  spots: [
+    ...TOP_SPOTS,
+    { x: 164, y: 360, rotate: -10, anchor: 0.38 }, // kiri bawah
+    { x: 549, y: 382, rotate: 8, anchor: 0.68 }, // kanan bawah
+  ],
+  ropes: [
+    ...TOP_ROPES,
+    'M633 110 C 530 175, 435 305, 549 382',
+    'M549 382 C 440 315, 280 318, 164 360',
+  ],
+};
+
+// Desktop, 6 layanan
+const DESKTOP_SIX: Board = {
+  ...DESKTOP_FIVE,
+  spots: [
+    ...TOP_SPOTS,
+    { x: 128, y: 362, rotate: -9, anchor: 0.45 },
+    { x: 362, y: 388, rotate: 4, anchor: 0.5 },
+    { x: 595, y: 372, rotate: 8, anchor: 0.62 },
+  ],
+  ropes: [
+    ...TOP_ROPES,
+    'M633 110 C 530 180, 500 310, 595 372',
+    'M595 372 C 530 310, 430 320, 362 388',
+    'M362 388 C 300 315, 200 305, 128 362',
+  ],
+};
+
+// HP: kartu disusun zig-zag ke bawah, tali melengkung di sisi yang kosong
+function makeMobileBoard(count: number): Board {
+  const spots: PinSpot[] = Array.from({ length: count }, (_, i) => ({
+    x: i % 2 === 0 ? 135 : 265,
+    y: 36 + i * 305,
+    rotate: i % 2 === 0 ? -5 : 5,
+    anchor: 0.5,
+  }));
+
+  const ropes = spots.slice(1).map((to, i) => {
+    const from = spots[i];
+    const side = from.x < to.x ? 390 : 10;
+    return `M${from.x} ${from.y} C ${side} ${from.y + 10}, ${side} ${to.y - 90}, ${to.x} ${to.y}`;
+  });
+
+  return {
+    width: 400,
+    height: count * 305 + 20,
+    cardWidth: 230,
+    cardHeight: 282,
+    spots,
+    ropes,
+  };
+}
+
+type ServiceItem = { title: string; description: string };
+
+// Paku biru
+function PushPin() {
+  return (
+    <svg viewBox="0 0 40 48" className="h-full w-full overflow-visible drop-shadow-md">
+      {/* jarum */}
+      <path d="M22 28 L13 45" stroke="#94a3b8" strokeWidth="2.5" strokeLinecap="round" />
+      <g transform="rotate(30 22 18)">
+        <ellipse cx="22" cy="28" rx="13" ry="5" fill="#0a45c4" />
+        <path d="M16 12 H28 L30 27 H14 Z" fill="#1d6bff" />
+        <ellipse cx="22" cy="11" rx="11" ry="6" fill="#4c93ff" />
+        <ellipse cx="19" cy="9.5" rx="4" ry="2" fill="#ffffff" opacity="0.65" />
+      </g>
+    </svg>
+  );
+}
+
+// Papan berisi kartu, tali, dan paku
+function ServiceBoard({
+  board,
+  services,
+  className,
+}: {
+  board: Board;
+  services: ServiceItem[];
+  className: string;
+}) {
+  const reduceMotion = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const isVisible = useInView(ref, { once: true, amount: 0.15 });
+
+  const percentX = (value: number) => `${(value / board.width) * 100}%`;
+  const percentY = (value: number) => `${(value / board.height) * 100}%`;
+  // Ukuran teks ikut mengecil/membesar bersama papan
+  const fluid = (value: number) => `${(value / board.width) * 100}cqw`;
+
+  return (
+    <div
+      ref={ref}
+      className={`relative mx-auto w-full ${className}`}
+      style={{ aspectRatio: `${board.width} / ${board.height}`, containerType: 'inline-size' }}
+    >
+      {/* ---------- Kartu ---------- */}
+      {services.map((service, i) => {
+        const spot = board.spots[i];
+        if (!spot) return null;
+        const art = SERVICE_ARTWORK[i] ?? SERVICE_ARTWORK[0];
+
+        return (
+          <motion.article
+            key={i}
+            tabIndex={0}
+            initial={{ opacity: 0, y: -30, rotate: spot.rotate * 2 }}
+            animate={isVisible ? { opacity: 1, y: 0, rotate: spot.rotate } : undefined}
+            transition={{ type: 'spring', stiffness: 120, damping: 9, delay: i * 0.18 }}
+            whileHover={{ rotate: 0, scale: 1.05, zIndex: 15, transition: { duration: 0.25 } }}
+            className="group absolute outline-none"
+            style={{
+              left: percentX(spot.x - board.cardWidth * spot.anchor),
+              top: percentY(spot.y - PIN_OFFSET),
+              width: percentX(board.cardWidth),
+              height: percentY(board.cardHeight),
+              // Kartu berputar tepat di titik paku, jadi paku tidak bergeser
+              transformOrigin: `${spot.anchor * 100}% ${(PIN_OFFSET / board.cardHeight) * 100}%`,
+            }}
+          >
+            {/* Ayunan halus */}
+            <motion.div
+              animate={isVisible && !reduceMotion ? { rotate: [0, 1.6, 0, -1.6, 0] } : undefined}
+              transition={{ duration: 5 + (i % 3), repeat: Infinity, ease: 'easeInOut', delay: 1.5 + i * 0.3 }}
+              className="flex h-full w-full flex-col bg-[#0757f3] shadow-[0_18px_28px_-12px_rgba(15,23,42,0.5)] group-focus-visible:ring-4 group-focus-visible:ring-sky-300"
+              style={{
+                padding: fluid(9),
+                borderRadius: fluid(18),
+                transformOrigin: `${spot.anchor * 100}% ${(PIN_OFFSET / board.cardHeight) * 100}%`,
+              }}
+            >
+              <div className="relative min-h-0 flex-1 overflow-hidden bg-white" style={{ borderRadius: fluid(11) }}>
+                <img
+                  src={art.src}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover"
+                  style={{ objectPosition: art.position }}
+                />
+                {/* Deskripsi muncul saat disorot / diketuk */}
+                <div
+                  className="absolute inset-0 flex items-center justify-center bg-[#0757f3]/95 text-center text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus:opacity-100"
+                  style={{ padding: fluid(10) }}
+                >
+                  <p className="font-medium leading-snug" style={{ fontSize: fluid(board.width > 500 ? 11 : 14) }}>
+                    {service.description}
+                  </p>
+                </div>
+              </div>
+
+              <h3
+                className="flex items-center justify-center text-center font-black italic leading-tight tracking-tight text-white"
+                style={{
+                  fontSize: fluid(board.width > 500 ? 15 : 19),
+                  height: fluid(board.width > 500 ? 48 : 56),
+                }}
+              >
+                {service.title}
+              </h3>
+            </motion.div>
+          </motion.article>
+        );
+      })}
+
+      {/* ---------- Tali penghubung ---------- */}
+      <svg
+        aria-hidden="true"
+        viewBox={`0 0 ${board.width} ${board.height}`}
+        className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible"
+        fill="none"
+      >
+        {board.ropes.map((d, i) => (
+          <g key={d}>
+            {/* tali digambar dari paku ke paku */}
+            <motion.path
+              d={d}
+              stroke="#111827"
+              strokeWidth="2"
+              strokeLinecap="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={isVisible ? { pathLength: 1, opacity: 1 } : undefined}
+              transition={{
+                pathLength: { duration: 0.7, delay: 0.9 + i * 0.6, ease: 'easeInOut' },
+                opacity: { duration: 0.01, delay: 0.9 + i * 0.6 },
+              }}
+            />
+            {/* titik cahaya yang berjalan di sepanjang tali */}
+            {!reduceMotion && (
+              <motion.path
+                d={d}
+                stroke="#1d6bff"
+                strokeWidth="4"
+                strokeLinecap="round"
+                pathLength={1}
+                strokeDasharray="0.04 2"
+                initial={{ strokeDashoffset: 0.04, opacity: 0 }}
+                animate={isVisible ? { strokeDashoffset: -1, opacity: 1 } : undefined}
+                transition={{
+                  strokeDashoffset: {
+                    duration: 1,
+                    delay: 4 + i,
+                    repeat: Infinity,
+                    repeatDelay: board.ropes.length - 1,
+                    ease: 'linear',
+                  },
+                  opacity: { duration: 0.01, delay: 4 + i },
+                }}
+              />
+            )}
+          </g>
+        ))}
+      </svg>
+
+      {/* ---------- Paku ---------- */}
+      {services.map((_, i) => {
+        const spot = board.spots[i];
+        if (!spot) return null;
+        const size = board.width > 500 ? 40 : 46;
+
+        return (
+          <div
+            key={i}
+            aria-hidden="true"
+            className="pointer-events-none absolute z-30"
+            style={{
+              // ujung jarum (13, 45 pada viewBox 40x48) tepat di titik tali
+              left: percentX(spot.x - size * (13 / 40)),
+              top: percentY(spot.y - size * 1.2 * (45 / 48)),
+              width: percentX(size),
+              height: percentY(size * 1.2),
+            }}
+          >
+            <motion.div
+              className="h-full w-full"
+              initial={{ opacity: 0, y: -24, scale: 1.6 }}
+              animate={isVisible ? { opacity: 1, y: 0, scale: 1 } : undefined}
+              transition={{ type: 'spring', stiffness: 300, damping: 14, delay: 0.5 + i * 0.18 }}
+            >
+              <PushPin />
+            </motion.div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function Services() {
   const { language } = useLanguage();
   const config = language === 'id' ? APP_CONFIG : APP_CONFIG_EN;
-  const serviceIcons = [Code, Globe, Sparkles, Palette, Smartphone, Monitor];
+  const services: ServiceItem[] = config.services.slice(0, 6);
+  const desktopBoard = services.length > 5 ? DESKTOP_SIX : DESKTOP_FIVE;
 
   return (
-    <section className="relative overflow-hidden py-20 md:py-32 px-6 bg-background">
-      <motion.div
+    <section
+      id="services"
+      aria-labelledby="services-heading"
+      className="relative isolate overflow-hidden bg-background px-5 py-20 text-dark sm:px-6 md:py-28"
+    >
+      <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
-        animate={{ x: [0, 42, 0], y: [0, 28, 0], scale: [1, 1.18, 1] }}
-        transition={{ duration: 13, repeat: Infinity, ease: 'easeInOut' }}
+        className="pointer-events-none absolute inset-0 opacity-70"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(100, 116, 139, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(100, 116, 139, 0.12) 1px, transparent 1px)',
+          backgroundSize: '36px 36px',
+        }}
       />
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 -right-20 h-80 w-80 rounded-full bg-accent/20 blur-3xl"
-        animate={{ x: [0, -38, 0], y: [0, -32, 0], scale: [1, 1.16, 1] }}
-        transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <div className="max-w-7xl mx-auto">
-        {/* Judul section */}
-        <div className="text-center mb-20">
-          <motion.h2
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.7 }}
-            transition={{ duration: 0.65, ease: 'easeOut' }}
-            className="font-black text-4xl md:text-5xl lg:text-7xl text-dark tracking-tighter leading-none"
-          >
-            SERVICES
-          </motion.h2>
-        </div>
+      <div className="relative mx-auto max-w-5xl">
+        <motion.h2
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.5 }}
+          transition={{ duration: 0.65, ease: 'easeOut' }}
+          id="services-heading"
+          className="mb-8 text-center text-5xl font-black italic leading-none tracking-[-0.06em] text-dark sm:text-6xl md:mb-10 md:text-8xl"
+        >
+          SERVICE
+        </motion.h2>
 
-        {/* Grid kartu layanan */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {config.services.map((service, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 42, scale: 0.94, rotate: i % 2 === 0 ? -2 : 2 }}
-              whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{
-                duration: 0.65,
-                delay: (i % 3) * 0.12,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              whileHover={{ y: -10, scale: 1.025, rotate: i % 2 === 0 ? 1 : -1 }}
-              className="group relative overflow-hidden rounded-3xl border border-gray-100 bg-surface-white p-6 shadow-sm transition-shadow hover:border-primary/30 hover:shadow-2xl sm:p-8"
-            >
-              <motion.div
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-primary/5"
-                whileHover={{ scale: 1.8, opacity: 0.9 }}
-                transition={{ duration: 0.6 }}
-              />
-              <motion.div
-                className="relative mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-white shadow-lg shadow-primary/20"
-                whileHover={{ rotate: [0, -12, 12, 0], scale: 1.12 }}
-                transition={{ duration: 0.55 }}
-              >
-                {(() => {
-                  const Icon = serviceIcons[i % serviceIcons.length];
-                  return <Icon size={26} strokeWidth={2.2} aria-hidden="true" />;
-                })()}
-              </motion.div>
-              <h3 className="relative mb-4 text-2xl font-black tracking-tight text-dark transition-colors group-hover:text-primary">
-                {service.title}
-              </h3>
-              <p className="relative text-muted font-medium leading-relaxed">{service.description}</p>
-              <motion.div
-                aria-hidden="true"
-                className="absolute bottom-0 left-0 h-1 bg-gradient-to-r from-primary via-accent to-primary"
-                initial={{ width: '0%' }}
-                whileInView={{ width: '100%' }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.8, delay: 0.2 + (i % 3) * 0.12 }}
-              />
-            </motion.div>
-          ))}
-        </div>
+        <ServiceBoard board={desktopBoard} services={services} className="hidden md:block" />
+        <ServiceBoard
+          board={makeMobileBoard(services.length)}
+          services={services}
+          className="max-w-[420px] md:hidden"
+        />
       </div>
     </section>
   );
@@ -366,6 +614,87 @@ export function Services() {
 // ============================================================
 // SECTION 3: CONTACT
 // ============================================================
+
+// ---------- Pengaturan animasi Contact ----------
+// Induk memunculkan anak-anaknya satu per satu
+const STAGGER: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.12, delayChildren: 0.1 } },
+};
+
+// Muncul dari bawah
+const RISE: Variants = {
+  hidden: { opacity: 0, y: 28 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } },
+};
+
+// Huruf judul berputar naik
+const LETTER: Variants = {
+  hidden: { opacity: 0, y: '0.8em', rotate: 18 },
+  show: { opacity: 1, y: 0, rotate: 0, transition: { type: 'spring', stiffness: 260, damping: 14 } },
+};
+
+// Ikon sosial media "meletup"
+const POP: Variants = {
+  hidden: { opacity: 0, scale: 0 },
+  show: { opacity: 1, scale: 1, transition: { type: 'spring', stiffness: 320, damping: 14 } },
+};
+
+// Judul per huruf
+function AnimatedWord({ text, className = '' }: { text: string; className?: string }) {
+  return (
+    <span aria-hidden="true" className={`inline-block whitespace-nowrap ${className}`}>
+      {text.split('').map((letter, i) => (
+        <motion.span
+          key={i}
+          variants={LETTER}
+          whileHover={{ y: -10, rotate: -6 }}
+          className="inline-block"
+        >
+          {letter}
+        </motion.span>
+      ))}
+    </span>
+  );
+}
+
+// Latar bergerak: cahaya, lintasan putus-putus, dan pesawat kertas
+function ContactBackground() {
+  const reduceMotion = useReducedMotion();
+  const flightPath = 'M -80 620 C 220 420, 380 760, 620 430 S 900 40, 1280 120';
+
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+      <motion.div
+        className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-accent opacity-20 blur-3xl"
+        animate={reduceMotion ? undefined : { x: [0, 140, 40, 0], y: [0, 60, 180, 0], scale: [1, 1.2, 0.9, 1] }}
+        transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <motion.div
+        className="absolute -bottom-32 -right-16 h-[28rem] w-[28rem] rounded-full bg-dark opacity-30 blur-3xl"
+        animate={reduceMotion ? undefined : { x: [0, -160, -40, 0], y: [0, -90, -180, 0], scale: [1, 0.85, 1.15, 1] }}
+        transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut' }}
+      />
+
+      <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full" fill="none">
+        <motion.path
+          d={flightPath}
+          stroke="white"
+          strokeOpacity="0.25"
+          strokeWidth="2"
+          strokeDasharray="8 12"
+          animate={reduceMotion ? undefined : { strokeDashoffset: [0, -200] }}
+          transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
+        />
+        {!reduceMotion && (
+          <path d="M22 0 L-16 -15 L-7 0 L-16 15 Z" fill="white" opacity="0.85">
+            <animateMotion path={flightPath} dur="9s" repeatCount="indefinite" rotate="auto" />
+          </path>
+        )}
+      </svg>
+    </div>
+  );
+}
 
 // Form pesan: isinya dikirim lewat WhatsApp saat disubmit
 function ContactForm() {
@@ -379,9 +708,32 @@ function ContactForm() {
   const updateField = (field: keyof typeof form, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
+  // Kartu form miring mengikuti gerak mouse (efek 3D)
+  const reduceMotion = useReducedMotion();
+  const tiltX = useMotionValue(0);
+  const tiltY = useMotionValue(0);
+  const rotateX = useSpring(tiltX, { stiffness: 150, damping: 18 });
+  const rotateY = useSpring(tiltY, { stiffness: 150, damping: 18 });
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (reduceMotion || event.pointerType !== 'mouse') return;
+    const box = event.currentTarget.getBoundingClientRect();
+    tiltY.set(((event.clientX - box.left) / box.width - 0.5) * 6);
+    tiltX.set(((event.clientY - box.top) / box.height - 0.5) * -6);
+  };
+
+  const resetTilt = () => {
+    tiltX.set(0);
+    tiltY.set(0);
+  };
+
+  // Dipakai untuk mengulang animasi pesawat setiap kali pesan dikirim
+  const [sendCount, setSendCount] = useState(0);
+
   // Saat form dikirim: susun pesan lalu buka WhatsApp di tab baru
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setSendCount((count) => count + 1);
 
     const whatsappMessage = [
       `Nama: ${form.name}`,
@@ -398,12 +750,30 @@ function ContactForm() {
   };
 
   return (
-    <div className="bg-surface-white rounded-[2rem] p-6 sm:p-8 md:p-12 text-dark shadow-2xl">
+    <motion.div
+      initial={{ opacity: 0, x: 80, scale: 0.94 }}
+      whileInView={{ opacity: 1, x: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ type: 'spring', stiffness: 90, damping: 15, delay: 0.2 }}
+    >
+    <motion.div
+      onPointerMove={handlePointerMove}
+      onPointerLeave={resetTilt}
+      style={{ rotateX, rotateY, transformPerspective: 1000 }}
+      className="bg-surface-white rounded-[2rem] p-6 sm:p-8 md:p-12 text-dark shadow-2xl"
+    >
       <h3 className="font-black text-2xl sm:text-3xl mb-8">{t('Kirim Pesan', 'Send Message')}</h3>
 
-      <form className="space-y-6" onSubmit={handleSubmit}>
+      <motion.form
+        className="space-y-6"
+        onSubmit={handleSubmit}
+        variants={STAGGER}
+        initial="hidden"
+        whileInView="show"
+        viewport={{ once: true, amount: 0.2 }}
+      >
         {/* Kolom nama */}
-        <div className="space-y-2">
+        <motion.div variants={RISE} className="space-y-2">
           <label className={LABEL_CLASS}>{t('Nama Lengkap', 'Full Name')}</label>
           <input
             type="text"
@@ -413,10 +783,10 @@ function ContactForm() {
             className={INPUT_CLASS}
             placeholder="John Doe"
           />
-        </div>
+        </motion.div>
 
         {/* Kolom email */}
-        <div className="space-y-2">
+        <motion.div variants={RISE} className="space-y-2">
           <label className={LABEL_CLASS}>Email Address</label>
           <input
             type="email"
@@ -426,10 +796,10 @@ function ContactForm() {
             className={INPUT_CLASS}
             placeholder="john@example.com"
           />
-        </div>
+        </motion.div>
 
         {/* Kolom pesan */}
-        <div className="space-y-2">
+        <motion.div variants={RISE} className="space-y-2">
           <label className={LABEL_CLASS}>{t('Pesan', 'Message')}</label>
           <textarea
             rows={4}
@@ -442,14 +812,40 @@ function ContactForm() {
               'Tell us about your idea or project...'
             )}
           />
-        </div>
+        </motion.div>
 
         {/* Tombol kirim */}
-        <button className="w-full bg-dark text-surface-white font-bold text-lg tracking-wider py-4 rounded-xl hover:bg-primary transition-colors">
-          {t('KIRIM PESAN', 'SEND MESSAGE')}
-        </button>
-      </form>
-    </div>
+        <motion.div variants={RISE}>
+          <motion.button
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.96 }}
+            className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-xl bg-dark py-4 text-lg font-bold tracking-wider text-surface-white transition-colors hover:bg-primary"
+          >
+            {/* kilau yang menyapu tombol */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 -left-1/3 w-1/4 -skew-x-12 bg-white/25 transition-all duration-700 group-hover:left-[120%]"
+            />
+            {t('KIRIM PESAN', 'SEND MESSAGE')}
+            {/* pesawat lepas landas setiap kali dikirim */}
+            <motion.span
+              key={sendCount}
+              aria-hidden="true"
+              className="inline-flex"
+              animate={
+                sendCount > 0
+                  ? { x: [0, 60, -40, 0], y: [0, -50, 30, 0], opacity: [1, 0, 0, 1] }
+                  : undefined
+              }
+              transition={{ duration: 0.9, ease: 'easeInOut' }}
+            >
+              <Send size={20} />
+            </motion.span>
+          </motion.button>
+        </motion.div>
+      </motion.form>
+    </motion.div>
+    </motion.div>
   );
 }
 
@@ -466,69 +862,96 @@ export function ContactSection() {
   ];
 
   return (
-    <section id="contact" className="py-20 md:py-32 px-6 bg-primary text-surface-white">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16">
-        {/* ---------- Kolom kiri: info kontak ---------- */}
-        <div>
-          {/* Judul */}
-          <h2 className="font-black text-4xl sm:text-5xl md:text-6xl lg:text-7xl tracking-tighter leading-[0.9] mb-8">
-            CONTACT <span className="text-accent">ME.</span>
-          </h2>
+    // reducedMotion="user": gerakan dikurangi jika diminta oleh perangkat pengunjung
+    <MotionConfig reducedMotion="user">
+      <section
+        id="contact"
+        className="relative isolate overflow-hidden py-20 md:py-32 px-6 bg-primary text-surface-white"
+      >
+        <ContactBackground />
 
-          {/* Deskripsi */}
-          <p className="text-lg text-surface-white/80 font-medium mb-12 max-w-md">
-            {t(
-              'Terbuka untuk kolaborasi kreatif, proyek desain, pengembangan aplikasi, dan peluang menarik lainnya. Jangan ragu untuk menyapa!',
-              "Open for creative collaborations, design projects, app development, and other exciting opportunities. Don't hesitate to say hello!"
-            )}
-          </p>
-
-          {/* Email & WhatsApp */}
-          <div className="space-y-6 mb-12">
-            <a
-              href={`mailto:${config.contact.email}`}
-              className="flex min-w-0 items-center gap-3 sm:gap-4 break-all text-surface-white hover:text-accent transition-colors font-bold text-sm sm:text-lg"
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-16">
+          {/* ---------- Kolom kiri: info kontak ---------- */}
+          <motion.div
+            variants={STAGGER}
+            initial="hidden"
+            whileInView="show"
+            viewport={{ once: true, amount: 0.3 }}
+          >
+            {/* Judul */}
+            <motion.h2
+              variants={{ hidden: {}, show: { transition: { staggerChildren: 0.05 } } }}
+              aria-label="CONTACT ME."
+              className="font-black text-4xl sm:text-5xl md:text-6xl lg:text-7xl tracking-tighter leading-[0.9] mb-8"
             >
-              <div className={ICON_CIRCLE}>
-                <Mail size={20} />
-              </div>
-              {config.contact.email}
-            </a>
+              <AnimatedWord text="CONTACT" /> <AnimatedWord text="ME." className="text-accent" />
+            </motion.h2>
 
-            <a
-              href={config.contact.whatsapp}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-3 sm:gap-4 text-surface-white hover:text-accent transition-colors font-bold text-sm sm:text-lg"
-            >
-              <div className={ICON_CIRCLE}>
-                <Phone size={20} />
-              </div>
-              WhatsApp Message
-            </a>
+            {/* Deskripsi */}
+            <motion.p variants={RISE} className="text-lg text-surface-white/80 font-medium mb-12 max-w-md">
+              {t(
+                'Terbuka untuk kolaborasi kreatif, proyek desain, pengembangan aplikasi, dan peluang menarik lainnya. Jangan ragu untuk menyapa!',
+                "Open for creative collaborations, design projects, app development, and other exciting opportunities. Don't hesitate to say hello!"
+              )}
+            </motion.p>
 
-          </div>
+            {/* Email & WhatsApp */}
+            <div className="space-y-6 mb-12">
+              <motion.div variants={RISE}>
+                <motion.a
+                  whileHover={{ x: 10 }}
+                  href={`mailto:${config.contact.email}`}
+                  className="group flex min-w-0 items-center gap-3 sm:gap-4 break-all text-surface-white hover:text-accent transition-colors font-bold text-sm sm:text-lg"
+                >
+                  <div className={`${ICON_CIRCLE} shrink-0 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110`}>
+                    <Mail size={20} />
+                  </div>
+                  {config.contact.email}
+                </motion.a>
+              </motion.div>
 
-          {/* Ikon sosial media (dibuat otomatis dari daftar socialLinks) */}
-          <div className="flex flex-wrap gap-4">
-            {socialLinks.map(({ label, href, Icon }) => (
-              <a
-                key={label}
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={label}
-                className={SOCIAL_BUTTON}
-              >
-                <Icon size={20} />
-              </a>
-            ))}
-          </div>
+              <motion.div variants={RISE}>
+                <motion.a
+                  whileHover={{ x: 10 }}
+                  href={config.contact.whatsapp}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex items-center gap-3 sm:gap-4 text-surface-white hover:text-accent transition-colors font-bold text-sm sm:text-lg"
+                >
+                  <div className={`${ICON_CIRCLE} relative shrink-0 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110`}>
+                    {/* denyut di sekitar ikon WhatsApp */}
+                    <span aria-hidden="true" className="absolute inset-0 rounded-full border-2 border-accent motion-safe:animate-ping" />
+                    <Phone size={20} />
+                  </div>
+                  WhatsApp Message
+                </motion.a>
+              </motion.div>
+            </div>
+
+            {/* Ikon sosial media (dibuat otomatis dari daftar socialLinks) */}
+            <motion.div variants={STAGGER} className="flex flex-wrap gap-4">
+              {socialLinks.map(({ label, href, Icon }) => (
+                <motion.a
+                  key={label}
+                  variants={POP}
+                  whileHover={{ y: -8, rotate: -8, scale: 1.12 }}
+                  whileTap={{ scale: 0.9 }}
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={label}
+                  className={SOCIAL_BUTTON}
+                >
+                  <Icon size={20} />
+                </motion.a>
+              ))}
+            </motion.div>
+          </motion.div>
+
+          {/* ---------- Kolom kanan: form kirim pesan ---------- */}
+          <ContactForm />
         </div>
-
-        {/* ---------- Kolom kanan: form kirim pesan ---------- */}
-        <ContactForm />
-      </div>
-    </section>
+      </section>
+    </MotionConfig>
   );
 }
