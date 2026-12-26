@@ -994,6 +994,7 @@ type SkillGroup = {
   title: [string, string];
   icon: LucideIcon;
   skills: string[];
+  skillLogos?: Record<string, string>;
 };
 
 const SKILL_GROUPS: SkillGroup[] = [
@@ -1001,6 +1002,13 @@ const SKILL_GROUPS: SkillGroup[] = [
     title: ['Programming', 'Programming'],
     icon: Code2,
     skills: ['HTML', 'CSS', 'JavaScript', 'PHP', 'Python'],
+    skillLogos: {
+      HTML: '/assets/images/html.webp',
+      CSS: '/assets/images/css.webp',
+      JavaScript: '/assets/images/js.webp',
+      PHP: '/assets/images/php.webp',
+      Python: '/assets/images/py.webp',
+    },
   },
   {
     title: ['Design', 'Design'],
@@ -1069,14 +1077,19 @@ function SkillCard({ group, index }: { group: SkillGroup; index: number }) {
 
           {/* Daftar skill sebagai chip (berubah hijau neon saat di-hover) */}
           <div className="flex flex-wrap gap-2">
-            {group.skills.map((skill) => (
-              <span
-                key={skill}
-                className="cursor-default rounded-full border border-gray-200 bg-gray-50 px-3.5 py-1.5 text-sm font-medium text-dark/75 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent hover:bg-accent hover:text-dark"
-              >
-                {skill}
-              </span>
-            ))}
+            {group.skills.map((skill) => {
+              const logo = group.skillLogos?.[skill];
+
+              return (
+                <span
+                  key={skill}
+                  className="inline-flex cursor-default items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3.5 py-1.5 text-sm font-medium text-dark/75 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent hover:bg-accent hover:text-dark"
+                >
+                  {logo && <img src={logo} alt="" aria-hidden="true" className="h-5 w-5 shrink-0 object-contain" />}
+                  {skill}
+                </span>
+              );
+            })}
           </div>
         </div>
       </div>

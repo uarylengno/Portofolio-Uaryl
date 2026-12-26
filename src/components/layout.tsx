@@ -3,7 +3,7 @@
 // ============================================================
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Menu, X, Globe, UserCog, Pause, Play } from 'lucide-react';
+import { Menu, X, Globe, UserCog, Moon, Sun } from 'lucide-react';
 
 import { APP_CONFIG } from '../appConfig';
 import { APP_CONFIG_EN } from '../appConfigEn';
@@ -15,14 +15,12 @@ import { useLanguage } from '../contexts/LanguageContext';
 // ============================================================
 function MoreMenu({
   textColor,
-  isPlaying,
-  musicError,
-  onToggleMusic,
+  theme,
+  onToggleTheme,
 }: {
   textColor: string;
-  isPlaying: boolean;
-  musicError: boolean;
-  onToggleMusic: () => void;
+  theme: 'light' | 'night';
+  onToggleTheme: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -76,17 +74,19 @@ function MoreMenu({
               {language === 'id' ? 'English' : 'Bahasa Indonesia'}
             </button>
 
-            <button onClick={onToggleMusic} className={itemClass}>
-              {isPlaying ? (
-                <Pause size={18} className="text-primary" />
+            <button
+              onClick={() => { onToggleTheme(); setOpen(false); }}
+              className={itemClass}
+              aria-pressed={theme === 'night'}
+            >
+              {theme === 'night' ? (
+                <Sun size={18} className="text-primary" />
               ) : (
-                <Play size={18} className="text-primary" />
+                <Moon size={18} className="text-primary" />
               )}
-              {musicError
-                ? language === 'id' ? 'Musik gagal diputar' : 'Music could not play'
-                : isPlaying
-                  ? language === 'id' ? 'Jeda Musik' : 'Pause Music'
-                  : language === 'id' ? 'Putar Musik' : 'Play Music'}
+              {theme === 'night'
+                ? language === 'id' ? 'Mode terang' : 'Light mode'
+                : language === 'id' ? 'Mode malam' : 'Night mode'}
             </button>
 
             {/* Masuk admin (#admin ditangani di main.tsx) */}
@@ -104,75 +104,16 @@ function MoreMenu({
 // ============================================================
 // NAVBAR
 // ============================================================
-export function Navbar() {
+export function Navbar({
+  theme,
+  onToggleTheme,
+}: {
+  theme: 'light' | 'night';
+  onToggleTheme: () => void;
+}) {
   const [isOpen, setIsOpen] = useState(false);       // menu mobile terbuka/tertutup
   const [isScrolled, setIsScrolled] = useState(false); // true jika halaman sudah di-scroll
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [musicError, setMusicError] = useState(false);
-  const audioRef = useRef<HTMLAudioElement>(null);
   const { language, setLanguage, t } = useLanguage();
-
-  const toggleMusic = async () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    if (!audio.paused) {
-      audio.pause();
-      return;
-    }
-
-    setMusicError(false);
-    try {
-      await audio.play();
-    } catch {
-      setMusicError(true);
-      setIsPlaying(false);
-    }
-  };
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    let attemptInProgress = false;
-
-    const removeGestureListeners = () => {
-      document.removeEventListener('pointerdown', startMusic);
-      document.removeEventListener('touchstart', startMusic);
-      document.removeEventListener('keydown', startMusic);
-    };
-
-    const startMusic = () => {
-      if (attemptInProgress) return;
-      if (!audio.paused) {
-        removeGestureListeners();
-        return;
-      }
-
-      attemptInProgress = true;
-      audio.play().then(
-        () => {
-          removeGestureListeners();
-        },
-        (error: unknown) => {
-          attemptInProgress = false;
-          if (error instanceof DOMException && error.name === 'NotAllowedError') return;
-          setMusicError(true);
-          removeGestureListeners();
-        }
-      );
-    };
-
-    document.addEventListener('pointerdown', startMusic);
-    document.addEventListener('touchstart', startMusic);
-    document.addEventListener('keydown', startMusic);
-
-    audio.play().catch((error: unknown) => {
-      if (error instanceof DOMException && error.name === 'NotAllowedError') return;
-      setMusicError(true);
-    });
-
-    return removeGestureListeners;
-  }, []);
 
   // Pantau scroll: setelah 50px, navbar berubah jadi putih
   useEffect(() => {
@@ -200,19 +141,6 @@ export function Navbar() {
         isScrolled ? 'bg-surface-white/90 backdrop-blur-md py-4 shadow-sm' : 'bg-gradient-to-b from-blue-950/40 via-blue-950/15 to-transparent py-6'
       }`}
     >
-        <audio
-          ref={audioRef}
-          src="/assets/audio/Merajut_Asa.mp3"
-          autoPlay
-          loop
-          preload="auto"
-          onPlay={() => setIsPlaying(true)}
-          onPause={() => setIsPlaying(false)}
-          onError={() => {
-            setMusicError(true);
-            setIsPlaying(false);
-          }}
-        />
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
         {/* ---------- Logo ---------- */}
         <a href="#" className="flex flex-col z-50">
@@ -255,9 +183,8 @@ export function Navbar() {
           {/* Ikon tiga garis: bahasa & admin */}
           <MoreMenu
             textColor={textColor}
-            isPlaying={isPlaying}
-            musicError={musicError}
-            onToggleMusic={toggleMusic}
+            theme={theme}
+            onToggleTheme={onToggleTheme}
           />
         </div>
 
@@ -321,19 +248,18 @@ export function Navbar() {
                 Admin
               </a>
               <button
-                onClick={toggleMusic}
+                onClick={() => { onToggleTheme(); setIsOpen(false); }}
                 className="flex items-center gap-2 px-5 py-3 rounded-full bg-background text-dark font-bold text-sm"
+                aria-pressed={theme === 'night'}
               >
-                {isPlaying ? (
-                  <Pause size={18} className="text-primary" />
+                {theme === 'night' ? (
+                  <Sun size={18} className="text-primary" />
                 ) : (
-                  <Play size={18} className="text-primary" />
+                  <Moon size={18} className="text-primary" />
                 )}
-                {musicError
-                  ? language === 'id' ? 'Musik gagal diputar' : 'Music could not play'
-                  : isPlaying
-                    ? language === 'id' ? 'Jeda Musik' : 'Pause Music'
-                    : language === 'id' ? 'Putar Musik' : 'Play Music'}
+                {theme === 'night'
+                  ? language === 'id' ? 'Mode terang' : 'Light mode'
+                  : language === 'id' ? 'Mode malam' : 'Night mode'}
               </button>
             </div>
           </motion.div>

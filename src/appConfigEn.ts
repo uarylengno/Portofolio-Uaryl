@@ -162,13 +162,6 @@ export const APP_CONFIG_EN = {
       achievements: "Student Council Member, Publication, Documentation and Design Division",
       logo: "/assets/images/smp.webp",
     },
-    {
-      school: "SD Negeri 2 Sambirejo (State Elementary School)",
-      major: "",
-      year: "2011 - 2017",
-      achievements: "",
-      logo: "/assets/images/sd.webp",
-    },
   ],
 
   // ----------------------------------------------------------

@@ -1,5 +1,95 @@
 @import "tailwindcss";
 
+@property --color-background {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #F4F7FC;
+}
+
+@property --color-dark {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #111111;
+}
+
+@property --color-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6B7280;
+}
+
+@property --color-gray-50 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f9fafb;
+}
+
+@property --color-gray-100 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f3f4f6;
+}
+
+@property --color-gray-200 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e5e7eb;
+}
+
+@property --color-gray-300 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d1d5db;
+}
+
+@property --color-gray-400 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #9ca3af;
+}
+
+@property --color-gray-500 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #6b7280;
+}
+
+@property --color-gray-600 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #4b5563;
+}
+
+@property --theme-dark-background {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #111111;
+}
+
+@property --theme-surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+
+@property --theme-surface-70 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(255 255 255 / 70%);
+}
+
+@property --theme-surface-80 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(255 255 255 / 80%);
+}
+
+@property --theme-surface-90 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(255 255 255 / 90%);
+}
+
 @theme {
   --color-primary: #250BF0;
   --color-secondary: #3B1CFF;
@@ -19,6 +109,72 @@ body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.portfolio-app {
+  --theme-dark-background: #111111;
+  --theme-surface: #ffffff;
+  --theme-surface-70: rgb(255 255 255 / 70%);
+  --theme-surface-80: rgb(255 255 255 / 80%);
+  --theme-surface-90: rgb(255 255 255 / 90%);
+  transition:
+    --color-background 300ms ease,
+    --color-dark 300ms ease,
+    --color-muted 300ms ease,
+    --color-gray-50 300ms ease,
+    --color-gray-100 300ms ease,
+    --color-gray-200 300ms ease,
+    --color-gray-300 300ms ease,
+    --color-gray-400 300ms ease,
+    --color-gray-500 300ms ease,
+    --color-gray-600 300ms ease,
+    --theme-dark-background 300ms ease,
+    --theme-surface 300ms ease,
+    --theme-surface-70 300ms ease,
+    --theme-surface-80 300ms ease,
+    --theme-surface-90 300ms ease,
+    background-color 300ms ease,
+    color 300ms ease;
+}
+
+.portfolio-app[data-theme='night'] {
+  color-scheme: dark;
+  --color-background: #111827;
+  --color-dark: #f3f4f6;
+  --color-muted: #a1a1aa;
+  --color-gray-50: #1f2937;
+  --color-gray-100: #293548;
+  --color-gray-200: #374151;
+  --color-gray-300: #4b5563;
+  --color-gray-400: #9ca3af;
+  --color-gray-500: #d1d5db;
+  --color-gray-600: #e5e7eb;
+  --theme-dark-background: #0b1220;
+  --theme-surface: #1f2937;
+  --theme-surface-70: rgb(31 41 55 / 70%);
+  --theme-surface-80: rgb(31 41 55 / 80%);
+  --theme-surface-90: rgb(31 41 55 / 90%);
+}
+
+.portfolio-app .bg-dark {
+  background-color: var(--theme-dark-background);
+}
+
+.portfolio-app .bg-surface-white,
+.portfolio-app .bg-white {
+  background-color: var(--theme-surface);
+}
+
+.portfolio-app [class~='bg-white/70'] {
+  background-color: var(--theme-surface-70);
+}
+
+.portfolio-app [class~='bg-white/80'] {
+  background-color: var(--theme-surface-80);
+}
+
+.portfolio-app [class~='bg-surface-white/90'] {
+  background-color: var(--theme-surface-90);
 }
 
 *,
@@ -89,5 +245,9 @@ body {
   .designs-glow-blue,
   .designs-glow-neon {
     animation: none;
+  }
+
+  .portfolio-app {
+    transition-duration: 0.01ms;
   }
 }

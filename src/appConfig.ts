@@ -163,13 +163,6 @@ export const APP_CONFIG = {
       achievements: "Anggota OSIS Devisi Publikasi, dokumentasi & Desain",
       logo: "/assets/images/smp.webp",
     },
-    {
-      school: "SD Negeri 2 Sambirejo",
-      major: "",
-      year: "2011 - 2017",
-      achievements: "",
-      logo: "/assets/images/sd.webp",
-    },
   ],
 
   // ----------------------------------------------------------
