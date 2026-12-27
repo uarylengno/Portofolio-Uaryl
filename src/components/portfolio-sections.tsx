@@ -1,8 +1,19 @@
 // ============================================================
 // IMPORT
 // ============================================================
-import { useRef, useState } from 'react';
-import { motion, AnimatePresence, useInView, useReducedMotion, useMotionValue, useSpring, MotionConfig, type Variants } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  motion,
+  AnimatePresence,
+  useInView,
+  useReducedMotion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  useMotionTemplate,
+  MotionConfig,
+  type Variants,
+} from 'motion/react';
 import {
   Mail,
   Phone,
@@ -51,6 +62,10 @@ const INPUT_CLASS =
 // Class untuk label form
 const LABEL_CLASS = 'text-sm font-bold tracking-wider text-muted uppercase';
 
+// Kategori sertifikat (jika kosong, ditentukan dari ada/tidaknya peringkat)
+const getCategory = (cert: Certificate): CertificateCategory =>
+  cert.category ?? (cert.rank?.trim() ? 'achievement' : 'non-achievement');
+
 // Ambil angka peringkat dari teks, mis. "Juara 1" atau "1st Place" -> 1
 const getRankNumber = (rank?: string) => Number(rank?.match(/\d+/)?.[0]) || 0;
 
@@ -65,6 +80,165 @@ const MEDAL_STYLE: Record<number, string> = {
 // SECTION 1: CERTIFICATES & AWARDS
 // ============================================================
 
+// ---------- Pengaturan animasi Certificates ----------
+const TITLE: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.045 } } };
+
+const TITLE_LETTER: Variants = {
+  hidden: { y: '110%', rotate: 12 },
+  show: { y: 0, rotate: 0, transition: { type: 'spring', stiffness: 220, damping: 18 } },
+};
+
+const GRID: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.1 } },
+  exit: { transition: { staggerChildren: 0.04 } },
+};
+
+// Kartu "dibagikan" seperti kartu remi
+const CARD: Variants = {
+  hidden: { opacity: 0, y: 90, rotateX: -55, rotateZ: -5, scale: 0.85 },
+  show: {
+    opacity: 1,
+    y: 0,
+    rotateX: 0,
+    rotateZ: 0,
+    scale: 1,
+    transition: { type: 'spring', stiffness: 130, damping: 15 },
+  },
+  exit: { opacity: 0, y: -40, scale: 0.85, transition: { duration: 0.2 } },
+};
+
+// Kartu 3D dengan kilau hologram
+function CertificateCard({ cert, onOpen }: { cert: Certificate; onOpen: () => void }) {
+  const reduceMotion = useReducedMotion();
+  const px = useMotionValue(0.5);
+  const py = useMotionValue(0.5);
+  const rotateX = useSpring(useTransform(py, [0, 1], [10, -10]), { stiffness: 180, damping: 18 });
+  const rotateY = useSpring(useTransform(px, [0, 1], [-12, 12]), { stiffness: 180, damping: 18 });
+  const glareX = useTransform(px, (v) => `${v * 100}%`);
+  const glareY = useTransform(py, (v) => `${v * 100}%`);
+  const glare = useMotionTemplate`radial-gradient(circle at ${glareX} ${glareY}, rgba(255,255,255,0.35), rgba(120,200,255,0.15) 25%, rgba(255,120,220,0.1) 40%, transparent 65%)`;
+
+  const rankNumber = getRankNumber(cert.rank);
+  const medal = MEDAL_STYLE[rankNumber] ?? 'bg-surface-white/20 text-surface-white';
+
+  const move = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (reduceMotion || e.pointerType !== 'mouse') return;
+    const box = e.currentTarget.getBoundingClientRect();
+    px.set((e.clientX - box.left) / box.width);
+    py.set((e.clientY - box.top) / box.height);
+  };
+
+  const reset = () => {
+    px.set(0.5);
+    py.set(0.5);
+  };
+
+  return (
+    <motion.div variants={CARD} className="flex" style={{ transformPerspective: 1000 }}>
+      <motion.button
+        type="button"
+        onClick={onOpen}
+        onPointerMove={move}
+        onPointerLeave={reset}
+        whileHover={{ y: -10 }}
+        whileTap={{ scale: 0.96 }}
+        style={{ rotateX, rotateY, transformPerspective: 900 }}
+        className="group relative flex w-full flex-col rounded-[2rem] p-[2px] text-left overflow-hidden bg-surface-white/10"
+      >
+        {/* Garis tepi cahaya yang berputar saat hover */}
+        <span
+          aria-hidden="true"
+          className="absolute -inset-[60%] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 motion-safe:animate-[spin_4s_linear_infinite]"
+          style={{
+            background:
+              'conic-gradient(transparent 0 60%, var(--color-accent, #c6ff00) 75%, transparent 85%)',
+          }}
+        />
+
+        <div className="relative flex h-full flex-col rounded-[calc(2rem-2px)] bg-dark p-3">
+          <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-3xl bg-surface-white/10">
+            {cert.image ? (
+              <ImageWithFallback
+                src={cert.image}
+                alt={cert.title}
+                className="h-full w-full object-contain transition-transform duration-500 group-hover:scale-110"
+              />
+            ) : (
+              <Trophy size={48} className="text-accent/70" aria-hidden="true" />
+            )}
+
+            {/* Sapuan kilau */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-white/30 blur-md transition-all duration-700 group-hover:left-[130%]"
+            />
+
+            {cert.rank && (
+              <motion.div
+                animate={reduceMotion ? undefined : { rotate: [0, -6, 6, -3, 0] }}
+                transition={{ duration: 1.2, repeat: Infinity, repeatDelay: 2.5 }}
+                style={{ transformOrigin: 'top center' }}
+                className={`absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black shadow-lg ${medal}`}
+              >
+                {rankNumber > 0 && rankNumber <= 3 ? <Medal size={14} /> : <Trophy size={14} />}
+                {cert.rank}
+              </motion.div>
+            )}
+
+            <div className="absolute bottom-3 right-3 bg-dark/70 backdrop-blur-md text-surface-white text-xs font-bold px-3 py-1.5 rounded-full">
+              {cert.year}
+            </div>
+          </div>
+
+          <div className="p-4 pb-3">
+            <h4 className="font-black text-lg leading-snug mb-2 group-hover:text-accent transition-colors">
+              {cert.title}
+            </h4>
+            <p className="text-surface-white/60 text-sm font-medium">{cert.issuer}</p>
+          </div>
+        </div>
+
+        {/* Pantulan hologram mengikuti kursor */}
+        <motion.span
+          aria-hidden="true"
+          style={{ background: glare }}
+          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        />
+      </motion.button>
+    </motion.div>
+  );
+}
+
+// Ledakan konfeti untuk sertifikat juara
+function Confetti() {
+  const colors = ['#c6ff00', '#38bdf8', '#f472b6', '#fbbf24', '#ffffff'];
+
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-20">
+      {Array.from({ length: 40 }, (_, i) => {
+        const angle = (i / 40) * Math.PI * 2;
+        const distance = 180 + (i % 5) * 55;
+        return (
+          <motion.span
+            key={i}
+            className="absolute h-3 w-2 rounded-sm"
+            style={{ backgroundColor: colors[i % colors.length] }}
+            initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }}
+            animate={{
+              x: Math.cos(angle) * distance,
+              y: [0, Math.sin(angle) * distance, Math.sin(angle) * distance + 160],
+              opacity: [1, 1, 0],
+              rotate: 360 + i * 30,
+            }}
+            transition={{ duration: 1.6, ease: 'easeOut', delay: 0.25 }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 // Popup detail sertifikat (muncul saat kartu sertifikat diklik)
 function CertificateModal({
   cert,
@@ -73,6 +247,16 @@ function CertificateModal({
   cert: Certificate | null;
   onClose: () => void;
 }) {
+  const reduceMotion = useReducedMotion();
+
+  // Tombol Escape menutup popup
+  useEffect(() => {
+    if (!cert) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cert, onClose]);
+
   return (
     <AnimatePresence>
       {cert && (
@@ -82,29 +266,41 @@ function CertificateModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-pointer overflow-hidden"
         >
+          {!reduceMotion && cert.rank && <Confetti />}
+
           {/* Kotak popup: klik di dalam tidak menutup */}
           <motion.div
-            initial={{ scale: 0.95, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.95, opacity: 0 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={cert.title}
+            initial={{ opacity: 0, rotateY: -100, scale: 0.6 }}
+            animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+            exit={{ opacity: 0, rotateY: 70, scale: 0.7 }}
+            transition={{ type: 'spring', stiffness: 110, damping: 16 }}
+            style={{ transformPerspective: 1400 }}
             onClick={(e) => e.stopPropagation()}
             className="relative max-w-4xl w-full max-h-[90svh] flex flex-col bg-surface-white rounded-2xl sm:rounded-3xl overflow-hidden cursor-default shadow-2xl"
           >
             {/* Tombol tutup */}
-            <button
+            <motion.button
+              type="button"
               onClick={onClose}
               aria-label="Close"
+              whileHover={{ rotate: 90, scale: 1.1 }}
               className="absolute top-4 right-4 z-10 bg-black/50 text-white p-2 rounded-full hover:bg-black transition-colors"
             >
               <X size={24} />
-            </button>
+            </motion.button>
 
             {/* Gambar sertifikat */}
             {cert.image ? (
               <div className="h-[38svh] sm:h-[55vh] min-h-0 bg-gray-100 flex items-center justify-center">
-                <img
+                <motion.img
+                  initial={{ scale: 1.25, filter: 'blur(14px)' }}
+                  animate={{ scale: 1, filter: 'blur(0px)' }}
+                  transition={{ duration: 0.7, delay: 0.2 }}
                   src={cert.image}
                   alt={cert.title}
                   className="max-w-full max-h-full object-contain"
@@ -117,7 +313,12 @@ function CertificateModal({
             )}
 
             {/* Keterangan sertifikat */}
-            <div className="p-4 sm:p-6 md:p-8 shrink-0 bg-white border-t border-gray-100 text-left">
+            <motion.div
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.35 }}
+              className="p-4 sm:p-6 md:p-8 shrink-0 bg-white border-t border-gray-100 text-left"
+            >
               {/* Badge peringkat (hanya tampil jika ada) */}
               {cert.rank && (
                 <div className="inline-block bg-accent/20 text-dark px-3 py-1 rounded-full text-sm font-bold mb-3">
@@ -130,7 +331,7 @@ function CertificateModal({
               <p className="text-muted font-medium text-lg">
                 {cert.competition ? cert.title : cert.issuer}
               </p>
-            </div>
+            </motion.div>
           </motion.div>
         </motion.div>
       )}
@@ -152,121 +353,133 @@ export function Certificates() {
   const [selectedCert, setSelectedCert] = useState<Certificate | null>(null);
   const [activeCategory, setActiveCategory] = useState<CertificateCategory>('achievement');
 
-  const activeCertificates = certs.filter((cert) => {
-    const category = cert.category ?? (cert.rank?.trim() ? 'achievement' : 'non-achievement');
-    return category === activeCategory;
-  });
+  const activeCertificates = certs.filter((cert) => getCategory(cert) === activeCategory);
 
   return (
-    <section id="awards" className="relative py-20 md:py-32 px-6 bg-dark text-surface-white overflow-hidden">
-      {/* Cahaya warna di latar belakang */}
-      <div className="absolute -top-32 -right-32 w-96 h-96 bg-primary rounded-full blur-3xl opacity-30"></div>
-      <div className="absolute -bottom-32 -left-32 w-80 h-80 bg-accent rounded-full blur-3xl opacity-10"></div>
+    <MotionConfig reducedMotion="user">
+      <section id="awards" className="relative py-20 md:py-32 px-6 bg-dark text-surface-white overflow-hidden">
+        {/* Cahaya latar yang bergerak */}
+        <motion.div
+          aria-hidden="true"
+          animate={{ x: [0, -180, 0], y: [0, 140, 0], scale: [1, 1.25, 1] }}
+          transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-32 -right-32 w-96 h-96 bg-primary rounded-full blur-3xl opacity-30"
+        />
+        <motion.div
+          aria-hidden="true"
+          animate={{ x: [0, 160, 0], y: [0, -120, 0], scale: [1, 1.3, 1] }}
+          transition={{ duration: 17, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -bottom-32 -left-32 w-80 h-80 bg-accent rounded-full blur-3xl opacity-10"
+        />
 
-      <div className="relative max-w-7xl mx-auto">
-        {/* ---------- Judul dan deskripsi ---------- */}
-        <div className="mb-16 max-w-3xl">
-          <h2 className="font-black text-3xl sm:text-4xl md:text-5xl lg:text-7xl tracking-tighter leading-none mb-6">
-            CERTIFICATES
-          </h2>
-          <p className="text-surface-white/60 text-lg font-medium max-w-xl">
-            {t(
-              'Bukti dedikasi dan pengembangan diri berkelanjutan di bidang teknologi dan desain. Klik sertifikat untuk melihat detail.',
-              'Proof of dedication and continuous self-development in technology and design. Click on a certificate to view details.'
-            )}
-          </p>
-        </div>
+        <div className="relative max-w-7xl mx-auto">
+          {/* ---------- Judul dan deskripsi ---------- */}
+          <div className="mb-16 max-w-3xl">
+            <motion.h2
+              aria-label="CERTIFICATES"
+              variants={TITLE}
+              initial="hidden"
+              whileInView="show"
+              viewport={{ once: true }}
+              className="font-black text-3xl sm:text-4xl md:text-5xl lg:text-7xl tracking-tighter leading-none mb-6 flex overflow-hidden pb-2"
+            >
+              {'CERTIFICATES'.split('').map((letter, i) => (
+                <motion.span key={i} aria-hidden="true" variants={TITLE_LETTER} className="inline-block">
+                  {letter}
+                </motion.span>
+              ))}
+            </motion.h2>
+            <motion.p
+              initial={{ opacity: 0, x: -40 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.4, duration: 0.6 }}
+              className="text-surface-white/60 text-lg font-medium max-w-xl"
+            >
+              {t(
+                'Bukti dedikasi dan pengembangan diri berkelanjutan di bidang teknologi dan desain. Klik sertifikat untuk melihat detail.',
+                'Proof of dedication and continuous self-development in technology and design. Click on a certificate to view details.'
+              )}
+            </motion.p>
+          </div>
 
-        {/* ---------- Pilihan kategori sertifikat ---------- */}
-        <div className="flex flex-wrap gap-3 mb-8" role="tablist" aria-label={t('Kategori sertifikat', 'Certificate categories')}>
-          {certificateCategories.map((category) => {
-            const count = certs.filter((cert) => {
-              const itemCategory = cert.category ?? (cert.rank?.trim() ? 'achievement' : 'non-achievement');
-              return itemCategory === category.id;
-            }).length;
-            const isActive = activeCategory === category.id;
+          {/* ---------- Pilihan kategori sertifikat ---------- */}
+          <div
+            className="flex flex-wrap gap-3 mb-8"
+            role="tablist"
+            aria-label={t('Kategori sertifikat', 'Certificate categories')}
+          >
+            {certificateCategories.map((category) => {
+              const count = certs.filter((cert) => getCategory(cert) === category.id).length;
+              const isActive = activeCategory === category.id;
 
-            return (
-              <button
-                key={category.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveCategory(category.id)}
-                className={`rounded-full px-5 py-2.5 text-sm font-bold transition-colors ${
-                  isActive
-                    ? 'bg-accent text-dark'
-                    : 'bg-surface-white/10 text-surface-white/80 hover:bg-surface-white/20'
-                }`}
-              >
-                {category.label} ({count})
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ---------- Galeri sertifikat kategori aktif ---------- */}
-        {activeCertificates.length ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" role="tabpanel">
-            {activeCertificates.map((cert, i) => {
-                    const rankNumber = getRankNumber(cert.rank);
-                    const medal = MEDAL_STYLE[rankNumber] ?? 'bg-surface-white/20 text-surface-white';
-
-                    return (
-                      <motion.button
-                        key={`${cert.title}-${i}`}
-                        onClick={() => setSelectedCert(cert)}
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true, margin: '-80px' }}
-                        transition={{ duration: 0.5, delay: (i % 3) * 0.1 }}
-                        className="group text-left bg-surface-white/5 border border-surface-white/10 rounded-[2rem] p-3 hover:bg-surface-white/10 hover:border-accent hover:-translate-y-2 transition-all duration-300 flex flex-col"
-                      >
-                        <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-3xl bg-surface-white/10">
-                          {cert.image ? (
-                            <ImageWithFallback
-                              src={cert.image}
-                              alt={cert.title}
-                              className="h-full w-full object-contain"
-                            />
-                          ) : (
-                            <Trophy size={48} className="text-accent/70" aria-hidden="true" />
-                          )}
-
-                          {cert.rank && (
-                            <div
-                              className={`absolute top-3 left-3 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black shadow-lg ${medal}`}
-                            >
-                              {rankNumber > 0 && rankNumber <= 3 ? <Medal size={14} /> : <Trophy size={14} />}
-                              {cert.rank}
-                            </div>
-                          )}
-
-                          <div className="absolute bottom-3 right-3 bg-dark/70 backdrop-blur-md text-surface-white text-xs font-bold px-3 py-1.5 rounded-full">
-                            {cert.year}
-                          </div>
-                        </div>
-
-                        <div className="p-4 pb-3">
-                          <h4 className="font-black text-lg leading-snug mb-2 group-hover:text-accent transition-colors">
-                            {cert.title}
-                          </h4>
-                          <p className="text-surface-white/60 text-sm font-medium">{cert.issuer}</p>
-                        </div>
-                      </motion.button>
-                    );
+              return (
+                <motion.button
+                  key={category.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveCategory(category.id)}
+                  whileTap={{ scale: 0.92 }}
+                  className={`relative rounded-full bg-surface-white/10 px-5 py-2.5 text-sm font-bold transition-colors ${
+                    isActive ? 'text-dark' : 'text-surface-white/80 hover:bg-surface-white/20'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="certificate-tab"
+                      transition={{ type: 'spring', stiffness: 350, damping: 28 }}
+                      className="absolute inset-0 rounded-full bg-accent"
+                    />
+                  )}
+                  <span className="relative">
+                    {category.label} ({count})
+                  </span>
+                </motion.button>
+              );
             })}
           </div>
-        ) : (
-          <p className="text-surface-white/50 text-sm" role="tabpanel">
-            {t('Belum ada sertifikat di kategori ini.', 'No certificates in this category yet.')}
-          </p>
-        )}
-      </div>
 
-      {/* Popup detail sertifikat */}
-      <CertificateModal cert={selectedCert} onClose={() => setSelectedCert(null)} />
-    </section>
+          {/* ---------- Galeri sertifikat kategori aktif ---------- */}
+          <AnimatePresence mode="wait">
+            {activeCertificates.length ? (
+              <motion.div
+                key={activeCategory}
+                role="tabpanel"
+                variants={GRID}
+                initial="hidden"
+                whileInView="show"
+                exit="exit"
+                viewport={{ once: true }}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+              >
+                {activeCertificates.map((cert, i) => (
+                  <CertificateCard
+                    key={`${cert.title}-${i}`}
+                    cert={cert}
+                    onOpen={() => setSelectedCert(cert)}
+                  />
+                ))}
+              </motion.div>
+            ) : (
+              <motion.p
+                key="empty"
+                role="tabpanel"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="text-surface-white/50 text-sm"
+              >
+                {t('Belum ada sertifikat di kategori ini.', 'No certificates in this category yet.')}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Popup detail sertifikat */}
+        <CertificateModal cert={selectedCert} onClose={() => setSelectedCert(null)} />
+      </section>
+    </MotionConfig>
   );
 }
 
