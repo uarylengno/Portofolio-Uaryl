@@ -154,6 +154,12 @@
   }
 }
 
+@media (max-width: 359px) {
+  .idc-gallery {
+    zoom: 0.9;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .idc-card-container,
   .idc-card-3d-box {

@@ -68,7 +68,7 @@ const SECTIONS: Record<
       { key: 'title', label: 'Judul' },
       { key: 'category', label: 'Kategori (mis. Poster, Pamflet)' },
       { key: 'year', label: 'Tahun' },
-      { key: 'image', label: 'Link gambar (atau /assets/images/nama.jpg)' },
+      { key: 'image', label: 'Link gambar (atau /assets/images/nama.webp)' },
     ],
     blank: () => ({ id: `design-${Date.now()}`, title: '', category: 'Poster', year: '', image: '' }),
   },
@@ -96,7 +96,7 @@ const SECTIONS: Record<
       { key: 'major', label: 'Jurusan (boleh kosong)' },
       { key: 'year', label: 'Tahun' },
       { key: 'achievements', label: 'Prestasi / organisasi (boleh kosong)' },
-      { key: 'logo', label: 'Logo sekolah (mis. /assets/images/logo-polije.png, boleh kosong)' },
+      { key: 'logo', label: 'Logo sekolah (mis. /assets/images/polije.webp, boleh kosong)' },
     ],
     blank: () => ({ school: '', major: '', year: '', achievements: '', logo: '' }),
   },
@@ -109,7 +109,7 @@ const SECTIONS: Record<
       { key: 'title', label: 'Judul' },
       { key: 'issuer', label: 'Penyelenggara' },
       { key: 'year', label: 'Tahun' },
-      { key: 'image', label: 'Link gambar (atau /assets/images/nama.jpg)' },
+      { key: 'image', label: 'Link gambar (atau /assets/images/nama.webp)' },
       {
         key: 'category',
         label: 'Kategori sertifikat',
@@ -521,7 +521,7 @@ export function AdminPage() {
 
           {/* ---------- SKILLS ---------- */}
           {tab === 'skills' && (
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {SKILL_GROUPS.map((g) => {
                 const list: string[] = content[lang].skills?.[g] ?? [];
                 return (

@@ -90,14 +90,13 @@ export const APP_CONFIG = {
       title: "Aplikasi & Website SMP Negeri 1 Loceret",
       category: "Pengembangan Aplikasi & Website",
       description:
-        "Proyek aplikasi dan website untuk SMP Negeri 1 Loceret sedang dalam proses pengembangan. Informasi dan detail proyek akan ditampilkan setelah siap.",
-      image: "",
+        "Ekosistem digital SMP Negeri 1 Loceret yang menghubungkan website sekolah dan aplikasi untuk guru. Dilengkapi administrasi, LMS, absensi, dan galeri kegiatan untuk mendukung aktivitas sekolah.",
+      image: "/assets/images/lotusposter.webp",
       techStack: [],
       role: "Dalam Pengembangan",
-      demoLink: "",
+      demoLink: "https://pameran-jti.polije.ac.id/product/833/lotus-smpn-1-loceret",
       githubLink: "",
       size: "medium",
-      comingSoon: true,
     },
   ],
 
@@ -162,13 +161,6 @@ export const APP_CONFIG = {
       year: "2020 - 2023",
       achievements: "Anggota OSIS Devisi Publikasi, dokumentasi & Desain",
       logo: "/assets/images/smp.webp",
-    },
-    {
-      school: "SD Negeri 2 Sambirejo",
-      major: "",
-      year: "2011 - 2017",
-      achievements: "",
-      logo: "/assets/images/sd.webp",
     },
   ],
 
