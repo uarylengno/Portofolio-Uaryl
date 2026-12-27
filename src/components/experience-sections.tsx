@@ -50,15 +50,6 @@ function SectionTitle({ children, className }: { children: string; className: st
         ))}
       </motion.h2>
 
-      {/* Garis aksen yang melebar */}
-      <motion.div
-        aria-hidden="true"
-        initial={{ scaleX: 0 }}
-        whileInView={{ scaleX: 1 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.8, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="mx-auto mt-5 h-1.5 w-28 rounded-full bg-accent"
-      />
     </div>
   );
 }
