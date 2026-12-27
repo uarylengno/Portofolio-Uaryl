@@ -20,7 +20,11 @@ const anim = (dur: number, delay: number, amp = 1): AnimVars => ({
 });
 
 const SCENE_CSS = `
+<<<<<<< HEAD
+.pc-blade, .pc-bob, .pc-cloud {
+=======
 .pc-blade, .pc-cloud {
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
   transform-box: fill-box;
   transform-origin: 50% 100%;
   animation: var(--dur, 6s) ease-in-out var(--delay, 0s) infinite;
@@ -31,11 +35,24 @@ const SCENE_CSS = `
   35% { transform: rotate(calc(7deg * var(--amp, 1))) skewX(5deg); }
   60% { transform: rotate(calc(1deg * var(--amp, 1))) skewX(1deg); }
   78% { transform: rotate(calc(4deg * var(--amp, 1))) skewX(3deg); }
+<<<<<<< HEAD
+}
+.pc-bob { animation-name: pc-bob; }
+@keyframes pc-bob {
+  0%, 100% { transform: rotate(-5deg); }
+  40% { transform: rotate(7deg); }
+  70% { transform: rotate(1deg); }
+=======
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
 }
 .pc-cloud { animation-name: pc-cloud; animation-timing-function: linear; animation-direction: alternate; }
 @keyframes pc-cloud { from { transform: translateX(-70px); } to { transform: translateX(90px); } }
 @media (prefers-reduced-motion: reduce) {
+<<<<<<< HEAD
+  .pc-blade, .pc-bob, .pc-cloud { animation: none !important; }
+=======
   .pc-blade, .pc-cloud { animation: none !important; }
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
 }
 `;
 
@@ -78,6 +95,9 @@ function buildBush(seed: number) {
       const tone = light > 0.45 ? 2 : light > -0.25 ? 1 : 0;
       paths[tone] += leafPath(x, y, ang + (rnd() - 0.5) * 1.4, 10 + rnd() * 9);
     }
+<<<<<<< HEAD
+    return { cx, cy, r, paths, phase: rnd() * 6.28 };
+=======
     let buds = '';
     for (let i = 0; i < 4; i++) {
       const bx = cx + (rnd() - 0.5) * r * 1.4;
@@ -85,6 +105,7 @@ function buildBush(seed: number) {
       buds += `M${bx.toFixed(1)} ${by.toFixed(1)}h0.1m4 3h0.1m-7 2h0.1`;
     }
     return { cx, cy, r, paths, buds, phase: rnd() * 6.28 };
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
   });
   // Ranting kecil yang mencuat, bergerak paling lentur
   const sprigs = [-100, -58, -16, 30, 70, 104].map((x) => {
@@ -113,8 +134,12 @@ function Bush({ x, y, scale = 1, flip = false, dark = '#2b5a24', mid = '#4f8a2e'
   const dir = flip ? -1 : 1;
   return (
     <g transform={`translate(${x} ${y}) scale(${dir * scale} ${scale})`}>
+<<<<<<< HEAD
+      <g data-wind={`0 0 ${0.9 * dir} 0 ${x}`}>
+=======
       <ellipse cy="30" rx="185" ry="30" fill="#1f3d10" opacity="0.3" />
       <g data-wind={`0 0 ${0.8 * dir} 0 ${x}`}>
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
         {sprigs.map((s, i) => (
           <g key={i} data-wind={`${s.x} ${s.y} ${5 * dir} ${s.phase} ${x + s.x}`}>
             <path d={`M${s.x} ${s.y}Q${s.x} ${(s.y + s.tipY) / 2} ${s.tipX} ${s.tipY}`} fill="none" stroke={dark} strokeWidth="2.2" />
@@ -128,7 +153,10 @@ function Bush({ x, y, scale = 1, flip = false, dark = '#2b5a24', mid = '#4f8a2e'
               <path d={c.paths[0]} fill={dark} />
               <path d={c.paths[1]} fill={mid} />
               <path d={c.paths[2]} fill={light} />
+<<<<<<< HEAD
+=======
               <path d={c.buds} stroke="#fff6d8" strokeWidth="3.4" strokeLinecap="round" fill="none" />
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
             </g>
           </g>
         ))}
@@ -137,6 +165,8 @@ function Bush({ x, y, scale = 1, flip = false, dark = '#2b5a24', mid = '#4f8a2e'
   );
 }
 
+<<<<<<< HEAD
+=======
 /* ───────────── Bukit & tanah ───────────── */
 
 type Pts = [number, number][];
@@ -234,6 +264,7 @@ function DirtPath({ fill, shine }: { fill: string; shine: string }) {
   );
 }
 
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
 /* ───────────── Rumput, bunga, awan ───────────── */
 
 function Tuft({ x, y, s = 1, delay = 0, color = '#5c9420' }: { x: number; y: number; s?: number; delay?: number; color?: string }) {
@@ -258,6 +289,18 @@ const FLOWERS: [number, number, number, number, string?][] = [
   [826, 432, 1, -2.5], [1000, 430, 0.95, -0.9],
 ];
 
+<<<<<<< HEAD
+function Flower({ x, y, s, delay, petal = '#ffffff' }: { x: number; y: number; s: number; delay: number; petal?: string }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      <g className="pc-bob" style={anim(3.6 + (delay % 2), delay)}>
+        <path d="M0 0 V-12" stroke="#5c9420" strokeWidth="1.8" strokeLinecap="round" />
+        <g transform="translate(0 -14)" fill={petal}>
+          {[[0, -4], [3.8, -1.2], [2.3, 3.3], [-2.3, 3.3], [-3.8, -1.2]].map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="3.2" />
+          ))}
+          <circle r="2.4" fill="#ffc83d" />
+=======
 function Flower({ x, y, s, petal = '#ffffff' }: { x: number; y: number; s: number; petal?: string }) {
   const ring = (n: number, len: number, turn: number) =>
     Array.from({ length: n }, (_, i) => (
@@ -279,6 +322,7 @@ function Flower({ x, y, s, petal = '#ffffff' }: { x: number; y: number; s: numbe
       <g data-wind={`0 0 2.6 ${(x % 63) / 10} ${x}`}>
         <g fill="none" stroke="#4d7d1c" strokeWidth="1.5" strokeLinecap="round">
           <path d="M0 0Q-2 -12 0 -22M1 0Q6 -7 10 -13M-1 0Q-6 -6 -9 -9" />
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
         </g>
         <path d="M0 -3Q-12 -5 -14 -13Q-4 -13 0 -3ZM1 -5Q11 -5 14 -9Q6 -14 1 -5Z" fill="#5f9426" />
         {bloom(0, -22, 1)}
@@ -304,12 +348,21 @@ function Cloud({ x, y, s = 1, dur, delay }: { x: number; y: number; s?: number; 
 /* ───────────── Kupu-kupu ───────────── */
 
 const BUTTERFLIES = [
+<<<<<<< HEAD
+  { x: 300, y: 270, c1: '#ffe08a', c2: '#ff7a1a', size: 1.25 },
+  { x: 1060, y: 250, c1: '#bfe9ff', c2: '#2f7de1', size: 1.1 },
+  { x: 700, y: 230, c1: '#ffd9ea', c2: '#e8528f', size: 0.9 },
+];
+
+function Butterfly({ x, y, c1, c2, size, gid }: (typeof BUTTERFLIES)[number] & { gid: string }) {
+=======
   { x: 300, y: 270, c1: '#ffe08a', c2: '#ff7a1a', size: 0.62, speed: 46, fade: 1 },
   { x: 1060, y: 250, c1: '#bfe9ff', c2: '#2f7de1', size: 0.5, speed: 38, fade: 0.95 },
   { x: 700, y: 230, c1: '#ffd9ea', c2: '#e8528f', size: 0.4, speed: 30, fade: 0.85 },
 ];
 
 function Butterfly({ x, y, c1, c2, size, fade, gid }: (typeof BUTTERFLIES)[number] & { gid: string }) {
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
   const wing = (
     <>
       <path d="M1 -3C5 -15 17 -21 22 -16C26 -11 19 -2 11 0C6 1 2 0 1 -1Z" fill={`url(#${gid})`} stroke="#2b1a14" strokeWidth="1.7" />
@@ -323,7 +376,11 @@ function Butterfly({ x, y, c1, c2, size, fade, gid }: (typeof BUTTERFLIES)[numbe
     </>
   );
   return (
+<<<<<<< HEAD
+    <g data-pc-butterfly="true" transform={`translate(${x} ${y}) scale(${size})`}>
+=======
     <g data-pc-butterfly="true" opacity={fade} transform={`translate(${x} ${y}) scale(${size})`}>
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
       <defs>
         <radialGradient id={gid} gradientUnits="userSpaceOnUse" cx="1" cy="0" r="22">
           <stop offset="0%" stopColor={c1} />
@@ -347,7 +404,11 @@ function animateNature(svg: SVGSVGElement) {
 
   const winds = Array.from(svg.querySelectorAll<SVGGElement>('[data-wind]')).map((el) => {
     const [px, py, amp, phase, wx] = el.dataset.wind!.split(' ').map(Number);
+<<<<<<< HEAD
+    return { el, px, py, amp, phase, wx };
+=======
     return { el, px, py, amp, phase, wx, angle: 0, vel: 0 };
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
   });
 
   const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -358,8 +419,11 @@ function animateNature(svg: SVGSVGElement) {
     el,
     wings: Array.from(el.querySelectorAll<SVGGElement>('[data-wing]')),
     size: BUTTERFLIES[i].size,
+<<<<<<< HEAD
+=======
     speed: BUTTERFLIES[i].speed,
     open: 0.8,
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
     x: BUTTERFLIES[i].x, y: BUTTERFLIES[i].y,
     tx: BUTTERFLIES[i].x, ty: BUTTERFLIES[i].y,
     vx: 0, vy: 0,
@@ -373,12 +437,20 @@ function animateNature(svg: SVGSVGElement) {
     if (b.land) {
       const [fx, fy, s] = perches[Math.floor(Math.random() * perches.length)];
       b.tx = fx;
+<<<<<<< HEAD
+      b.ty = fy - 16 * s;
+=======
       b.ty = fy - 25 * s;
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
     } else {
       b.tx = rand(minX + 40, maxX - 40);
       b.ty = rand(180, 340);
     }
+<<<<<<< HEAD
+    b.timer = b.land ? 9 : rand(1.2, 3.5);
+=======
     b.timer = b.land ? 20 : rand(4, 8);
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
   };
 
   // Kupu-kupu menghindar saat kursor / jari mendekat
@@ -394,11 +466,19 @@ function animateNature(svg: SVGSVGElement) {
       b.rest = 0;
       b.land = false;
       b.glide = 0;
+<<<<<<< HEAD
+      b.timer = 1;
+      b.tx = Math.min(maxX - 30, Math.max(minX + 30, b.x + (dx / d) * 180));
+      b.ty = Math.min(340, Math.max(150, b.y + (dy / d) * 140 - 40));
+      b.vx += (dx / d) * 90;
+      b.vy += (dy / d) * 90 - 40;
+=======
       b.timer = 3;
       b.tx = Math.min(maxX - 30, Math.max(minX + 30, b.x + (dx / d) * 180));
       b.ty = Math.min(340, Math.max(150, b.y + (dy / d) * 140 - 40));
       b.vx += (dx / d) * 14;
       b.vy += (dy / d) * 14 - 6;
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
     });
   };
   window.addEventListener('pointermove', onPointer, { passive: true });
@@ -424,6 +504,39 @@ function animateNature(svg: SVGSVGElement) {
       maxX = Math.min(1440, (r.right - ctm.e) / ctm.a);
     }
 
+<<<<<<< HEAD
+    // Angin: hembusan merambat dari kiri ke kanan, diselingi getaran halus
+    winds.forEach((w) => {
+      const gust = Math.pow(0.5 + 0.5 * Math.sin(t * 0.9 - w.wx * 0.005), 3);
+      const sway = Math.sin(t * 1.3 + w.phase) * 0.55 + Math.sin(t * 2.7 + w.phase * 2) * 0.25;
+      const flutter = Math.sin(t * 7.5 + w.phase * 3) * 0.22 * gust;
+      const angle = w.amp * (sway + gust * 1.3 + flutter);
+      w.el.setAttribute('transform', `rotate(${angle.toFixed(2)} ${w.px} ${w.py})`);
+    });
+
+    flies.forEach((b, i) => {
+      let open: number;
+      if (b.rest > 0) {
+        // Hinggap: sayap buka-tutup pelan
+        b.rest -= dt;
+        open = 0.2 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.6 + i), 2);
+        b.tilt *= 0.9;
+        if (b.rest <= 0) {
+          newTarget(b);
+          b.vy = -70;
+        }
+      } else {
+        b.timer -= dt;
+        const dist = Math.hypot(b.tx - b.x, b.ty - b.y);
+        if (b.land && dist < 7) {
+          b.rest = rand(2, 4.5);
+          b.vx = b.vy = 0;
+        } else if (b.timer <= 0 || (!b.land && dist < 25)) {
+          newTarget(b);
+        }
+        b.vx += ((b.tx - b.x) * 0.9 - b.vx * 1.4 + Math.sin(t * 3.1 + i * 4) * 70) * dt;
+        b.vy += ((b.ty - b.y) * 0.9 - b.vy * 1.4 + Math.cos(t * 4.3 + i * 2) * 90) * dt;
+=======
     // Angin: hembusan merambat, tiap ranting mengikuti seperti pegas
     winds.forEach((w) => {
       const gust = Math.sin(t * 0.7 - w.wx * 0.004) + Math.sin(t * 1.13 - w.wx * 0.007 + 1.7);
@@ -465,10 +578,30 @@ function animateNature(svg: SVGSVGElement) {
         const ease = 1 - Math.exp(-dt * 1.6);
         b.vx += (wantX - b.vx) * ease;
         b.vy += (wantY - b.vy) * ease;
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
         b.x += b.vx * dt;
         b.y += b.vy * dt;
 
         if (b.glide > 0) b.glide -= dt;
+<<<<<<< HEAD
+        else if (!b.land && Math.random() < dt * 0.35) b.glide = rand(0.25, 0.6);
+
+        if (b.glide > 0) {
+          open = 0.9;
+          b.y += 14 * dt;
+        } else {
+          b.flap += dt * (48 + Math.sin(t * 2 + i) * 9);
+          open = 0.15 + 0.85 * Math.abs(Math.cos(b.flap / 2));
+        }
+        const lean = Math.max(-35, Math.min(35, b.vx * 0.35));
+        b.tilt += (lean - b.tilt) * Math.min(1, dt * 5);
+      }
+      const bob = b.rest > 0 || b.glide > 0 ? 0 : Math.sin(b.flap) * 3;
+      b.el.setAttribute('transform', `translate(${b.x.toFixed(1)} ${(b.y + bob).toFixed(1)}) rotate(${b.tilt.toFixed(1)}) scale(${b.size})`);
+      const lift = (1 - open) * 32;
+      b.wings.forEach((w) => {
+        w.setAttribute('transform', `scale(${(Number(w.dataset.wing) * open).toFixed(3)} 1) skewY(${(-lift).toFixed(1)})`);
+=======
         else if (!b.land && Math.random() < dt * 0.25) b.glide = rand(0.5, 1.1);
 
         b.flap += dt * (19 + Math.sin(t * 0.8 + i) * 3); // sekitar 3 kepakan per detik
@@ -483,6 +616,7 @@ function animateNature(svg: SVGSVGElement) {
       const lift = (1 - b.open) * 24;
       b.wings.forEach((w) => {
         w.setAttribute('transform', `scale(${(Number(w.dataset.wing) * b.open).toFixed(3)} 1) skewY(${(-lift).toFixed(2)})`);
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
       });
     });
   };
@@ -522,10 +656,18 @@ function MeadowScene({ topColor }: { topColor: string }) {
       <style>{SCENE_CSS}</style>
       <defs>
         {gradient('sky', [['0%', topColor], ['16%', '#ffe6c4'], ['42%', '#ffc98a'], ['72%', '#ffab5c'], ['100%', '#ff9b4a']])}
+<<<<<<< HEAD
+        {gradient('hillBack', [['0%', '#b4d94a'], ['100%', '#9bc72c']])}
+        {gradient('hillMid', [['0%', '#97c425'], ['100%', '#82b51d']])}
+        {gradient('hillFront', [['0%', '#8cbd1f'], ['55%', '#9ccb3a'], ['100%', '#d6ec9c']])}
+        {gradient('dirt', [['0%', '#c58e5c'], ['55%', '#bb844f'], ['100%', '#d9b697']])}
+        {gradient('dirtRim', [['0%', '#6b4223'], ['100%', '#a87a55']])}
+=======
         {gradient('hillBack', [['0%', '#c3d560'], ['100%', '#8db52f']])}
         {gradient('hillMid', [['0%', '#a2c92e'], ['100%', '#5f8f1a']])}
         {gradient('hillFront', [['0%', '#8cbd1f'], ['55%', '#9ccb3a'], ['100%', '#d6ec9c']])}
         {gradient('dirt', [['0%', '#c58e5c'], ['55%', '#bb844f'], ['100%', '#d9b697']])}
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
         <radialGradient id={id('sun')} cx="0.5" cy="0.5" r="0.5">
           <stop offset="0%" stopColor="#fff3d6" stopOpacity="1" />
           <stop offset="35%" stopColor="#ffd08a" stopOpacity="0.65" />
@@ -543,6 +685,38 @@ function MeadowScene({ topColor }: { topColor: string }) {
       <Cloud x={720} y={60} s={0.8} dur={58} delay={-30} />
       <Cloud x={1180} y={112} s={1} dur={52} delay={-4} />
 
+<<<<<<< HEAD
+      <path d="M0 292 C150 262 300 254 470 276 C650 300 760 322 940 270 C1100 226 1250 246 1440 282 V440 H0 Z" fill={`url(#${id('hillBack')})`} />
+      <Bush x={470} y={300} scale={0.42} dark="#4a8a34" mid="#69a43f" light="#93cf5a" />
+      <Bush x={1000} y={292} scale={0.36} flip dark="#4a8a34" mid="#69a43f" light="#93cf5a" />
+
+      <path d="M0 330 C200 304 420 322 640 336 C860 350 1080 308 1240 306 C1320 305 1390 312 1440 322 V440 H0 Z" fill={`url(#${id('hillMid')})`} />
+      <Bush x={140} y={382} scale={1.12} />
+      <Bush x={1320} y={380} scale={1.18} flip />
+      <Bush x={405} y={352} scale={0.52} />
+      <Bush x={1075} y={350} scale={0.5} flip />
+      <path d="M0 368 C210 354 430 376 700 370 C960 364 1200 372 1440 350 V440 H0 Z" fill={`url(#${id('hillFront')})`} />
+
+      <path d="M176 370 C250 344 390 331 560 326 C800 320 1080 322 1260 336 C1370 346 1420 366 1396 384 C1370 404 1260 408 1120 410 C900 414 640 424 420 420 C300 418 220 410 190 402 C145 398 102 396 176 370 Z" fill={`url(#${id('dirtRim')})`} />
+      <path d="M194 372 C260 350 400 339 566 334 C804 329 1074 331 1240 344 C1340 352 1384 368 1366 382 C1344 398 1250 400 1116 402 C900 406 640 414 424 410 C310 408 235 402 205 396 C155 393 128 394 194 372 Z" fill={`url(#${id('dirt')})`} />
+      <path d="M230 372 C300 352 460 344 700 342 C940 340 1160 346 1290 360 C1230 378 1000 384 760 386 C520 388 300 388 230 372 Z" fill={`url(#${id('dirtShine')})`} />
+      <g fill="#a9703f" opacity="0.8">
+        <ellipse cx="380" cy="368" rx="30" ry="7" />
+        <ellipse cx="560" cy="358" rx="44" ry="9" />
+        <ellipse cx="880" cy="380" rx="36" ry="7" />
+        <ellipse cx="1140" cy="352" rx="26" ry="6" />
+      </g>
+      <g fill="#e2bd98" opacity="0.8">
+        <ellipse cx="560" cy="356" rx="30" ry="4" />
+        <ellipse cx="880" cy="378" rx="24" ry="3" />
+        <ellipse cx="1180" cy="408" rx="20" ry="5" />
+        <ellipse cx="1290" cy="414" rx="16" ry="4" />
+      </g>
+
+      {TUFTS.map(([x, y, s, delay]) => <Tuft key={x} x={x} y={y} s={s} delay={delay} />)}
+      {FLOWERS.map(([x, y, s, delay, petal]) => <Flower key={x} x={x} y={y} s={s} delay={delay} petal={petal} />)}
+
+=======
       <path d={`${ridgeLine(FAR)}V440H0Z`} fill="#c7b77a" />
       <Hill pts={BACK} fill={`url(#${id('hillBack')})`} colors={['#8fb03a', '#a9c94a', '#d3df74']} seed={3} count={420} len={4} />
       <Bush x={470} y={296} scale={0.4} dark="#54863a" mid="#73a445" light="#a3cc62" />
@@ -558,6 +732,7 @@ function MeadowScene({ topColor }: { topColor: string }) {
       {TUFTS.map(([x, y, s, delay]) => <Tuft key={x} x={x} y={y} s={s} delay={delay} />)}
       {FLOWERS.map(([x, y, s, , petal]) => <Flower key={x} x={x} y={y} s={s} petal={petal} />)}
 
+>>>>>>> 96820b4bd6cd494e0f8107f94a454347022fe305
       {/* Cahaya sore: tint hangat tipis di atas bukit */}
       <rect width="1440" height="440" fill="#ff8a2a" opacity="0.1" />
       {BUTTERFLIES.map((b, i) => <Butterfly key={i} {...b} gid={id(`wing${i}`)} />)}
