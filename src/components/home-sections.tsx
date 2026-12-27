@@ -176,11 +176,6 @@ export function Hero() {
           transition={{ duration: 0.8, ease: SMOOTH_EASE }}
           className="relative z-20 w-full min-w-0 lg:z-auto lg:col-span-7 max-w-4xl"
         >
-          {/* Label peran/profesi */}
-          <div className="mb-4 inline-block px-4 py-2 bg-blue-950/40 backdrop-blur-md text-accent font-bold text-sm rounded-full tracking-wider border border-accent/25 shadow-sm">
-            {config.personal.role}
-          </div>
-
           {/* Judul besar: Portofolio + nama */}
           <h1 className="font-black tracking-tighter mb-6 flex flex-col items-start gap-1">
             <span
