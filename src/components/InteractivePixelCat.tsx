@@ -401,19 +401,15 @@ function animateNature(svg: SVGSVGElement) {
       b.vy += (dy / d) * 14 - 6;
     });
   };
-  window.addEventListener('pointermove', onPointer, { passive: true });
-
   let frame = 0;
   let last = performance.now();
-  let visible = true;
-  const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
-  observer.observe(svg);
+  let visible = false;
 
   const tick = (now: number) => {
-    frame = requestAnimationFrame(tick);
+    frame = 0;
+    if (!visible || document.hidden) return;
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    if (!visible) return;
     const t = now / 1000;
 
     // Bagian layar yang benar-benar terlihat (penting untuk HP)
@@ -485,13 +481,34 @@ function animateNature(svg: SVGSVGElement) {
         w.setAttribute('transform', `scale(${(Number(w.dataset.wing) * b.open).toFixed(3)} 1) skewY(${(-lift).toFixed(2)})`);
       });
     });
+    frame = requestAnimationFrame(tick);
   };
-  frame = requestAnimationFrame(tick);
-
-  return () => {
-    cancelAnimationFrame(frame);
-    observer.disconnect();
+  const start = () => {
+    if (frame || !visible || document.hidden) return;
+    last = performance.now();
+    window.addEventListener('pointermove', onPointer, { passive: true });
+    frame = requestAnimationFrame(tick);
+  };
+  const stop = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
     window.removeEventListener('pointermove', onPointer);
+  };
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) start();
+    else stop();
+  });
+  const handleVisibilityChange = () => {
+    if (document.hidden) stop();
+    else start();
+  };
+  observer.observe(svg);
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  return () => {
+    stop();
+    observer.disconnect();
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
   };
 }
 
@@ -594,7 +611,7 @@ export default function InteractivePixelCat({ height, messages, className = '', 
       zIndex: 5,
     });
 
-    const shadowTimer = window.setInterval(() => {
+    const updateShadow = () => {
       const catElement = box.querySelector<HTMLElement>('.pxcat-wrap');
       if (!catElement) return;
 
@@ -611,11 +628,11 @@ export default function InteractivePixelCat({ height, messages, className = '', 
       shadow.style.transform = `translateX(-50%) scaleX(${1 + Math.min(lift / 100, 0.65)})`;
       shadow.style.filter = `blur(${1 + Math.min(lift / 12, 3)}px)`;
       shadow.style.setProperty('--cat-shadow-height', `${Math.max(3, scale * 2.4)}px`);
-    }, 40);
+    };
 
     let lastInteraction = 0;
     let hopTimer: ReturnType<typeof setTimeout> | undefined;
-    const interactionTimer = window.setInterval(() => {
+    const checkButterflyInteraction = () => {
       const catElement = box.querySelector<HTMLElement>('.pxcat-wrap');
       if (!catElement) return;
 
@@ -635,14 +652,51 @@ export default function InteractivePixelCat({ height, messages, className = '', 
       if (!butterflyIsNear || Date.now() - lastInteraction < 9000) return;
       lastInteraction = Date.now();
       if (cat.trigger('look')) {
-        hopTimer = setTimeout(() => cat.trigger('hop'), 700);
+        hopTimer = setTimeout(() => {
+          hopTimer = undefined;
+          cat.trigger('hop');
+        }, 700);
       }
-    }, 350);
+    };
+
+    let shadowTimer: number | undefined;
+    let interactionTimer: number | undefined;
+    let isVisible = false;
+    const startTimers = () => {
+      if (!isVisible || document.hidden || shadowTimer !== undefined) return;
+      shadowTimer = window.setInterval(updateShadow, 40);
+      interactionTimer = window.setInterval(checkButterflyInteraction, 350);
+    };
+    const stopTimers = () => {
+      if (shadowTimer !== undefined) {
+        window.clearInterval(shadowTimer);
+        shadowTimer = undefined;
+      }
+      if (interactionTimer !== undefined) {
+        window.clearInterval(interactionTimer);
+        interactionTimer = undefined;
+      }
+      if (hopTimer) {
+        clearTimeout(hopTimer);
+        hopTimer = undefined;
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      isVisible = entry.isIntersecting;
+      if (isVisible) startTimers();
+      else stopTimers();
+    });
+    const handleVisibilityChange = () => {
+      if (document.hidden) stopTimers();
+      else startTimers();
+    };
+    observer.observe(scene);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
-      window.clearInterval(shadowTimer);
-      window.clearInterval(interactionTimer);
-      if (hopTimer) clearTimeout(hopTimer);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      stopTimers();
       cat.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

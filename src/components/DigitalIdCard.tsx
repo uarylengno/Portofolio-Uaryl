@@ -209,6 +209,9 @@ export default function DigitalIdCard() {
 
   // High-performance, stable Physics Loop
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
     let lastTime = performance.now();
 
     const loop = (now: number) => {
@@ -326,9 +329,34 @@ export default function DigitalIdCard() {
       animFrameRef.current = requestAnimationFrame(loop);
     };
 
-    animFrameRef.current = requestAnimationFrame(loop);
+    let isVisible = false;
+    const start = () => {
+      if (animFrameRef.current !== null || !isVisible || document.hidden) return;
+      lastTime = performance.now();
+      animFrameRef.current = requestAnimationFrame(loop);
+    };
+    const stop = () => {
+      if (animFrameRef.current !== null) {
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      isVisible = entry.isIntersecting;
+      if (isVisible) start();
+      else stop();
+    });
+    const handleVisibilityChange = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+
+    observer.observe(container);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
-      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      stop();
     };
   }, []);
 
@@ -570,7 +598,7 @@ export default function DigitalIdCard() {
             {/* Top slot cutout for the lanyard hook */}
             <div className="idc-slot-hole" aria-hidden="true" />
             <img
-              src="/assets/idcarddepan.png"
+              src="/assets/idcarddepan.webp"
               alt="Kartu Identitas Mahasiswa Uaryl Engno - Bagian Depan"
               className="idc-face-img"
               draggable={false}
@@ -585,7 +613,7 @@ export default function DigitalIdCard() {
             {/* Top slot cutout for the lanyard hook */}
             <div className="idc-slot-hole" aria-hidden="true" />
             <img
-              src="/assets/idcardback.png"
+              src="/assets/idcardback.webp"
               alt="Kartu Identitas Mahasiswa Uaryl Engno - Bagian Belakang"
               className="idc-face-img"
               draggable={false}
