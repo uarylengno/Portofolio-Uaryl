@@ -487,12 +487,12 @@ export function Certificates() {
 // SECTION 2: SERVICES
 // ============================================================
 const SERVICE_ARTWORK = [
-  { src: '/assets/images/dapurkuliner.webp', position: '50% 44%' },
-  { src: '/assets/images/ndut1.webp', position: '50% 48%' },
-  { src: '/assets/images/ndut2.webp', position: '50% 52%' },
-  { src: '/assets/images/tempe.webp', position: '50% 48%' },
-  { src: '/assets/images/lotusposter.webp', position: '50% 68%' },
-  { src: '/assets/images/lotusposter.webp', position: '50% 48%' },
+  '/assets/images/dapurkuliner.webp',
+  '/assets/images/ndut1.webp',
+  '/assets/images/ndut2.webp',
+  '/assets/images/tempe.webp',
+  '/assets/images/lotusposter.webp',
+  '/assets/images/lotusposter.webp',
 ] as const;
 
 // Posisi satu kartu: (x, y) = titik paku di dalam "papan"
@@ -665,12 +665,11 @@ function ServiceBoard({
             >
               <div className="relative min-h-0 flex-1 overflow-hidden bg-white" style={{ borderRadius: fluid(11) }}>
                 <img
-                  src={art.src}
+                  src={art}
                   alt=""
                   loading="lazy"
                   decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover"
-                  style={{ objectPosition: art.position }}
+                  className="absolute inset-0 h-full w-full object-contain"
                 />
                 {/* Deskripsi muncul saat disorot / diketuk */}
                 <div
