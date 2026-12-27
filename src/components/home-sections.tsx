@@ -1271,20 +1271,6 @@ export function Designs() {
                 </motion.div>
               </AnimatePresence>
 
-              {/* Garis waktu menuju karya berikutnya */}
-              {list.length > 1 && (
-                <div aria-hidden="true" className="mx-auto mt-3 h-1 w-32 overflow-hidden rounded-full bg-surface-white/10">
-                  {!preview && (
-                    <motion.div
-                      key={`${filter}-${current}`}
-                      className="h-full origin-left rounded-full bg-accent"
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: 1 }}
-                      transition={{ duration: 10, ease: 'linear' }}
-                    />
-                  )}
-                </div>
-              )}
             </div>
 
             <button
