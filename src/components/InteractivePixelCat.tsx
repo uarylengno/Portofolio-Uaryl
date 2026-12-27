@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type CSSProperties } from 'react';
+import { useEffect, useId, useMemo, useRef, type CSSProperties } from 'react';
 import { mountPixelCat } from '../lib/pixel-cat.esm.js';
 
 type Props = {
@@ -7,19 +7,11 @@ type Props = {
   /** Teks bubble saat mengeong. */
   messages?: string[];
   className?: string;
-  /**
-   * Warna di tepi atas area ini. Samakan dengan warna bagian bawah
-   * section di atasnya (mis. pasir pantai) supaya sambungannya mulus.
-   * Bawaan: #F4F7FC (warna halaman).
-   */
+  /** Warna di tepi atas area ini, samakan dengan bagian bawah section di atasnya. */
   topColor?: string;
 };
 
-type AnimVars = CSSProperties & {
-  '--dur'?: string;
-  '--delay'?: string;
-  '--amp'?: string;
-};
+type AnimVars = CSSProperties & { '--dur'?: string; '--delay'?: string; '--amp'?: string };
 
 const anim = (dur: number, delay: number, amp = 1): AnimVars => ({
   '--dur': `${dur}s`,
@@ -28,146 +20,155 @@ const anim = (dur: number, delay: number, amp = 1): AnimVars => ({
 });
 
 const SCENE_CSS = `
-.pc-sway, .pc-leaf, .pc-puff, .pc-blade, .pc-bob, .pc-cloud, .pc-fly, .pc-wing {
+.pc-blade, .pc-bob, .pc-cloud {
   transform-box: fill-box;
-  animation-duration: var(--dur, 6s);
-  animation-delay: var(--delay, 0s);
-  animation-iteration-count: infinite;
-  animation-timing-function: ease-in-out;
+  transform-origin: 50% 100%;
+  animation: var(--dur, 6s) ease-in-out var(--delay, 0s) infinite;
 }
-.pc-sway { transform-origin: 50% 100%; animation-name: pc-sway; }
-@keyframes pc-sway {
-  0%, 100% { transform: rotate(calc(-1.1deg * var(--amp, 1))) skewX(calc(-0.8deg * var(--amp, 1))); }
-  50% { transform: rotate(calc(1.5deg * var(--amp, 1))) skewX(calc(1.2deg * var(--amp, 1))); }
-}
-.pc-leaf { transform-origin: 50% 100%; animation-name: pc-leaf; }
-@keyframes pc-leaf {
-  0%, 100% { transform: translateX(calc(-2px * var(--amp, 1))) rotate(calc(-1.6deg * var(--amp, 1))); }
-  50% { transform: translateX(calc(3px * var(--amp, 1))) rotate(calc(2.2deg * var(--amp, 1))); }
-}
-.pc-puff { transform-origin: 50% 70%; animation-name: pc-puff; }
-@keyframes pc-puff {
-  0%, 100% { transform: scale(1) translateY(0); }
-  50% { transform: scale(1.045) translateY(-1.5px); }
-}
-.pc-blade { transform-origin: 50% 100%; animation-name: pc-blade; }
+.pc-blade { animation-name: pc-blade; }
 @keyframes pc-blade {
   0%, 100% { transform: rotate(calc(-5deg * var(--amp, 1))) skewX(-3deg); }
-  50% { transform: rotate(calc(6deg * var(--amp, 1))) skewX(4deg); }
+  35% { transform: rotate(calc(7deg * var(--amp, 1))) skewX(5deg); }
+  60% { transform: rotate(calc(1deg * var(--amp, 1))) skewX(1deg); }
+  78% { transform: rotate(calc(4deg * var(--amp, 1))) skewX(3deg); }
 }
-.pc-bob { transform-origin: 50% 100%; animation-name: pc-bob; }
+.pc-bob { animation-name: pc-bob; }
 @keyframes pc-bob {
-  0%, 100% { transform: rotate(-5deg) translateY(0); }
-  50% { transform: rotate(5deg) translateY(-1.2px); }
+  0%, 100% { transform: rotate(-5deg); }
+  40% { transform: rotate(7deg); }
+  70% { transform: rotate(1deg); }
 }
 .pc-cloud { animation-name: pc-cloud; animation-timing-function: linear; animation-direction: alternate; }
-@keyframes pc-cloud {
-  from { transform: translateX(-70px); }
-  to { transform: translateX(90px); }
-}
-.pc-fly { animation-name: pc-fly; animation-timing-function: ease-in-out; }
-@keyframes pc-fly {
-  0% { transform: translate(0, 0) rotate(-8deg); }
-  20% { transform: translate(34px, -18px) rotate(10deg); }
-  45% { transform: translate(70px, 4px) rotate(-6deg); }
-  70% { transform: translate(28px, 22px) rotate(12deg); }
-  100% { transform: translate(0, 0) rotate(-8deg); }
-}
-.pc-wing { transform-origin: 50% 50%; animation-name: pc-wing; animation-duration: .38s; animation-timing-function: linear; }
-@keyframes pc-wing {
-  0%, 100% { transform: scaleX(1); }
-  50% { transform: scaleX(.25); }
-}
+@keyframes pc-cloud { from { transform: translateX(-70px); } to { transform: translateX(90px); } }
 @media (prefers-reduced-motion: reduce) {
-  .pc-sway, .pc-leaf, .pc-puff, .pc-blade, .pc-bob, .pc-cloud, .pc-fly, .pc-wing {
-    animation: none !important;
-  }
+  .pc-blade, .pc-bob, .pc-cloud { animation: none !important; }
 }
 `;
 
+/* ───────────── Semak ───────────── */
+
 const BUSH_LUMPS: [number, number, number][] = [
-  [0, -44, 62], [-84, -26, 46], [88, -30, 50], [-34, -78, 50],
-  [42, -80, 45], [-128, -8, 32], [132, -6, 34], [4, -4, 70],
+  [42, -80, 45], [-34, -78, 50], [88, -30, 50], [-84, -26, 46],
+  [0, -44, 62], [-128, -8, 32], [132, -6, 34], [4, -4, 70],
 ];
 
-function Bush({
-  x,
-  y,
-  scale = 1,
-  delay = 0,
-  flip = false,
-  dark = '#2b5a24',
-  mid = '#4f8a2e',
-  light = '#7fc243',
-}: {
-  x: number;
-  y: number;
-  scale?: number;
-  delay?: number;
-  flip?: boolean;
-  dark?: string;
-  mid?: string;
-  light?: string;
-}) {
+/** Angka acak yang konsisten (bentuk semak tidak berubah saat render ulang). */
+const seeded = (seed: number) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
+};
+
+const leafPath = (x: number, y: number, a: number, len: number) => {
+  const tx = x + Math.cos(a) * len;
+  const ty = y + Math.sin(a) * len;
+  const mx = (x + tx) / 2;
+  const my = (y + ty) / 2;
+  const nx = -Math.sin(a) * len * 0.45;
+  const ny = Math.cos(a) * len * 0.45;
+  const f = (n: number) => n.toFixed(1);
+  return `M${f(x)} ${f(y)}Q${f(mx + nx)} ${f(my + ny)} ${f(tx)} ${f(ty)}Q${f(mx - nx)} ${f(my - ny)} ${f(x)} ${f(y)}Z`;
+};
+
+function buildBush(seed: number) {
+  const rnd = seeded(seed);
+  const clusters = BUSH_LUMPS.map(([cx, cy, r]) => {
+    const paths = ['', '', ''];
+    const total = Math.round(r * 1.1);
+    for (let i = 0; i < total; i++) {
+      const ang = rnd() * Math.PI * 2;
+      const dist = Math.sqrt(rnd()) * r;
+      const x = cx + Math.cos(ang) * dist;
+      const y = cy + Math.sin(ang) * dist;
+      // Daun di sisi atas lebih sering terkena cahaya
+      const light = (cy - y) / r + (rnd() - 0.5) * 0.9;
+      const tone = light > 0.45 ? 2 : light > -0.25 ? 1 : 0;
+      paths[tone] += leafPath(x, y, ang + (rnd() - 0.5) * 1.4, 10 + rnd() * 9);
+    }
+    return { cx, cy, r, paths, phase: rnd() * 6.28 };
+  });
+  // Ranting kecil yang mencuat, bergerak paling lentur
+  const sprigs = [-100, -58, -16, 30, 70, 104].map((x) => {
+    const y = -78 - rnd() * 22 + Math.abs(x) * 0.42;
+    const tipX = x + (rnd() - 0.5) * 28;
+    const tipY = y - 34 - rnd() * 16;
+    let leaves = '';
+    for (let i = 1; i <= 4; i++) {
+      const t = i / 4;
+      const px = x + (tipX - x) * t;
+      const py = y + (tipY - y) * t;
+      leaves += leafPath(px, py, -2.6 + rnd() * 0.5, 13 - i) + leafPath(px, py, -0.5 - rnd() * 0.5, 13 - i);
+    }
+    return { x, y, tipX, tipY, leaves, phase: rnd() * 6.28 };
+  });
+  return { clusters, sprigs };
+}
+
+type BushProps = {
+  x: number; y: number; scale?: number; flip?: boolean;
+  dark?: string; mid?: string; light?: string;
+};
+
+function Bush({ x, y, scale = 1, flip = false, dark = '#2b5a24', mid = '#4f8a2e', light = '#83c545' }: BushProps) {
+  const { clusters, sprigs } = useMemo(() => buildBush(Math.round(x * 7 + y)), [x, y]);
+  const dir = flip ? -1 : 1;
   return (
-    <g transform={`translate(${x} ${y}) scale(${flip ? -scale : scale} ${scale})`}>
-      <g className="pc-sway" style={anim(7.5, delay, 1)}>
-        <g fill={dark}>
-          {BUSH_LUMPS.map(([cx, cy, r], i) => <circle key={i} cx={cx} cy={cy} r={r} />)}
-        </g>
-        <g className="pc-leaf" style={anim(6.2, delay - 1.3, 1)} fill={mid}>
-          {BUSH_LUMPS.map(([cx, cy, r], i) => (
-            <circle
-              key={i}
-              className="pc-puff"
-              style={anim(4.6 + (i % 4) * 0.7, delay - i * 0.6)}
-              cx={cx + 2}
-              cy={cy + 6}
-              r={r * 0.82}
-            />
-          ))}
-        </g>
-        <g className="pc-leaf" style={anim(5.4, delay - 2.4, 1.4)}>
-          <g fill={light} opacity="0.55">
-            <circle cx="-26" cy="-70" r="26" />
-            <circle cx="44" cy="-74" r="22" />
-            <circle cx="-92" cy="-34" r="18" />
-            <circle cx="96" cy="-36" r="19" />
+    <g transform={`translate(${x} ${y}) scale(${dir * scale} ${scale})`}>
+      <g data-wind={`0 0 ${0.9 * dir} 0 ${x}`}>
+        {sprigs.map((s, i) => (
+          <g key={i} data-wind={`${s.x} ${s.y} ${5 * dir} ${s.phase} ${x + s.x}`}>
+            <path d={`M${s.x} ${s.y}Q${s.x} ${(s.y + s.tipY) / 2} ${s.tipX} ${s.tipY}`} fill="none" stroke={dark} strokeWidth="2.2" />
+            <path d={s.leaves} fill={i % 2 ? mid : light} />
           </g>
-          <g fill="none" stroke="#a9e060" strokeWidth="4" strokeLinecap="round" opacity="0.85">
-            <path d="M-70 -78 Q-34 -104 6 -92" />
-            <path d="M22 -96 Q58 -112 86 -84" />
-            <path d="M-118 -34 Q-100 -52 -78 -50" />
+        ))}
+        {clusters.map((c, i) => (
+          <g key={i}>
+            <circle cx={c.cx} cy={c.cy} r={c.r * 0.86} fill={dark} />
+            <g data-wind={`${c.cx} ${c.cy + c.r} ${2.2 * dir} ${c.phase} ${x + c.cx}`}>
+              <path d={c.paths[0]} fill={dark} />
+              <path d={c.paths[1]} fill={mid} />
+              <path d={c.paths[2]} fill={light} />
+            </g>
           </g>
-        </g>
+        ))}
       </g>
     </g>
   );
 }
 
+/* ───────────── Rumput, bunga, awan ───────────── */
+
 function Tuft({ x, y, s = 1, delay = 0, color = '#5c9420' }: { x: number; y: number; s?: number; delay?: number; color?: string }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`} stroke={color} strokeWidth="2.4" strokeLinecap="round" fill="none">
       <path className="pc-blade" style={anim(3.4, delay, 1.2)} d="M-5 0 Q-9 -12 -15 -22" />
-      <path className="pc-blade" style={anim(2.9, delay - 0.6, 1)} d="M-1 0 Q-2 -16 -3 -29" />
+      <path className="pc-blade" style={anim(2.9, delay - 0.6)} d="M-1 0 Q-2 -16 -3 -29" />
       <path className="pc-blade" style={anim(3.8, delay - 1.1, 1.3)} d="M3 0 Q7 -14 13 -25" />
       <path className="pc-blade" style={anim(3.1, delay - 1.7, 0.9)} d="M7 0 Q12 -8 18 -14" />
     </g>
   );
 }
 
-function Flower({ x, y, s = 1, delay = 0, petal = '#ffffff' }: { x: number; y: number; s?: number; delay?: number; petal?: string }) {
+const TUFTS: [number, number, number, number][] = [
+  [78, 398, 1.2, 0], [236, 410, 1, -1], [452, 354, 0.8, -2], [744, 338, 0.9, -0.5], [990, 376, 0.8, -1.6],
+  [1196, 412, 1.1, -2.2], [1378, 402, 1.25, -0.8], [34, 420, 1.1, -2.7], [1430, 424, 1, -1.3],
+];
+
+const FLOWERS: [number, number, number, number, string?][] = [
+  [64, 414, 1.1, 0], [176, 398, 0.9, -1.4], [282, 428, 1, -0.7, '#fff3f7'], [520, 316, 0.7, -2.1],
+  [1212, 316, 0.7, -1.1], [1300, 420, 1, -1.9], [1396, 412, 1.15, -0.4, '#fff3f7'],
+  [826, 432, 1, -2.5], [1000, 430, 0.95, -0.9],
+];
+
+function Flower({ x, y, s, delay, petal = '#ffffff' }: { x: number; y: number; s: number; delay: number; petal?: string }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <g className="pc-bob" style={anim(3.6 + (delay % 2), delay)}>
         <path d="M0 0 V-12" stroke="#5c9420" strokeWidth="1.8" strokeLinecap="round" />
         <g transform="translate(0 -14)" fill={petal}>
-          <circle cx="0" cy="-4" r="3.2" />
-          <circle cx="3.8" cy="-1.2" r="3.2" />
-          <circle cx="2.3" cy="3.3" r="3.2" />
-          <circle cx="-2.3" cy="3.3" r="3.2" />
-          <circle cx="-3.8" cy="-1.2" r="3.2" />
-          <circle cx="0" cy="0" r="2.4" fill="#ffc83d" />
+          {[[0, -4], [3.8, -1.2], [2.3, 3.3], [-2.3, 3.3], [-3.8, -1.2]].map(([cx, cy], i) => (
+            <circle key={i} cx={cx} cy={cy} r="3.2" />
+          ))}
+          <circle r="2.4" fill="#ffc83d" />
         </g>
       </g>
     </g>
@@ -186,28 +187,209 @@ function Cloud({ x, y, s = 1, dur, delay }: { x: number; y: number; s?: number; 
   );
 }
 
-function Butterfly({ x, y, color, delay, dur }: { x: number; y: number; color: string; delay: number; dur: number }) {
-  return (
-    <g data-pc-butterfly="true" transform={`translate(${x} ${y})`}>
-      <g className="pc-fly" style={anim(dur, delay)}>
-        <g className="pc-wing" fill={color}>
-          <ellipse cx="-4.5" cy="-2" rx="5" ry="6.5" />
-          <ellipse cx="4.5" cy="-2" rx="5" ry="6.5" />
-          <ellipse cx="-3" cy="4" rx="3.2" ry="4" opacity="0.85" />
-          <ellipse cx="3" cy="4" rx="3.2" ry="4" opacity="0.85" />
-        </g>
-        <rect x="-0.8" y="-6" width="1.6" height="13" rx="0.8" fill="#4a3426" />
+/* ───────────── Kupu-kupu ───────────── */
+
+const BUTTERFLIES = [
+  { x: 300, y: 270, c1: '#ffe08a', c2: '#ff7a1a', size: 1.25 },
+  { x: 1060, y: 250, c1: '#bfe9ff', c2: '#2f7de1', size: 1.1 },
+  { x: 700, y: 230, c1: '#ffd9ea', c2: '#e8528f', size: 0.9 },
+];
+
+function Butterfly({ x, y, c1, c2, size, gid }: (typeof BUTTERFLIES)[number] & { gid: string }) {
+  const wing = (
+    <>
+      <path d="M1 -3C5 -15 17 -21 22 -16C26 -11 19 -2 11 0C6 1 2 0 1 -1Z" fill={`url(#${gid})`} stroke="#2b1a14" strokeWidth="1.7" />
+      <path d="M1 1C8 0 17 3 16 10C15 17 8 18 5 14C2 11 1 6 1 3Z" fill={`url(#${gid})`} stroke="#2b1a14" strokeWidth="1.5" />
+      <path d="M2 -3L18 -15M2 -2L20 -9M2 -2L13 -1M2 2L13 8M2 3L8 14" stroke="#2b1a14" strokeWidth="0.6" fill="none" opacity="0.7" />
+      <g fill="#fff">
+        <circle cx="19.5" cy="-15" r="1.1" />
+        <circle cx="21" cy="-11.5" r="0.8" />
+        <circle cx="13" cy="12.5" r="0.9" />
       </g>
+    </>
+  );
+  return (
+    <g data-pc-butterfly="true" transform={`translate(${x} ${y}) scale(${size})`}>
+      <defs>
+        <radialGradient id={gid} gradientUnits="userSpaceOnUse" cx="1" cy="0" r="22">
+          <stop offset="0%" stopColor={c1} />
+          <stop offset="85%" stopColor={c2} />
+        </radialGradient>
+      </defs>
+      <g data-wing="-1" transform="scale(-1 1)">{wing}</g>
+      <g data-wing="1">{wing}</g>
+      <ellipse cy="1" rx="1.5" ry="8" fill="#2b1a14" />
+      <circle cy="-8" r="2" fill="#2b1a14" />
+      <path d="M-1 -9Q-3 -16 -7 -18M1 -9Q3 -16 7 -18" fill="none" stroke="#2b1a14" strokeWidth="0.7" />
+      <circle cx="-7" cy="-18" r="1" fill="#2b1a14" />
+      <circle cx="7" cy="-18" r="1" fill="#2b1a14" />
     </g>
   );
 }
 
+/** Menggerakkan semak (angin) dan kupu-kupu (terbang, meluncur, hinggap). */
+function animateNature(svg: SVGSVGElement) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
+
+  const winds = Array.from(svg.querySelectorAll<SVGGElement>('[data-wind]')).map((el) => {
+    const [px, py, amp, phase, wx] = el.dataset.wind!.split(' ').map(Number);
+    return { el, px, py, amp, phase, wx };
+  });
+
+  const rand = (a: number, b: number) => a + Math.random() * (b - a);
+  let minX = 0;
+  let maxX = 1440;
+
+  const flies = Array.from(svg.querySelectorAll<SVGGElement>('[data-pc-butterfly]')).map((el, i) => ({
+    el,
+    wings: Array.from(el.querySelectorAll<SVGGElement>('[data-wing]')),
+    size: BUTTERFLIES[i].size,
+    x: BUTTERFLIES[i].x, y: BUTTERFLIES[i].y,
+    tx: BUTTERFLIES[i].x, ty: BUTTERFLIES[i].y,
+    vx: 0, vy: 0,
+    flap: i * 2, glide: 0, rest: 0, timer: 0, land: false, tilt: 0,
+  }));
+  type Fly = (typeof flies)[number];
+
+  const newTarget = (b: Fly) => {
+    const perches = FLOWERS.filter(([fx]) => fx > minX + 20 && fx < maxX - 20);
+    b.land = perches.length > 0 && Math.random() < 0.25;
+    if (b.land) {
+      const [fx, fy, s] = perches[Math.floor(Math.random() * perches.length)];
+      b.tx = fx;
+      b.ty = fy - 16 * s;
+    } else {
+      b.tx = rand(minX + 40, maxX - 40);
+      b.ty = rand(180, 340);
+    }
+    b.timer = b.land ? 9 : rand(1.2, 3.5);
+  };
+
+  // Kupu-kupu menghindar saat kursor / jari mendekat
+  const onPointer = (e: PointerEvent) => {
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+    flies.forEach((b) => {
+      const dx = b.x - p.x;
+      const dy = b.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 80 || d === 0) return;
+      b.rest = 0;
+      b.land = false;
+      b.glide = 0;
+      b.timer = 1;
+      b.tx = Math.min(maxX - 30, Math.max(minX + 30, b.x + (dx / d) * 180));
+      b.ty = Math.min(340, Math.max(150, b.y + (dy / d) * 140 - 40));
+      b.vx += (dx / d) * 90;
+      b.vy += (dy / d) * 90 - 40;
+    });
+  };
+  window.addEventListener('pointermove', onPointer, { passive: true });
+
+  let frame = 0;
+  let last = performance.now();
+  let visible = true;
+  const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; });
+  observer.observe(svg);
+
+  const tick = (now: number) => {
+    frame = requestAnimationFrame(tick);
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    if (!visible) return;
+    const t = now / 1000;
+
+    // Bagian layar yang benar-benar terlihat (penting untuk HP)
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      const r = svg.getBoundingClientRect();
+      minX = Math.max(0, (r.left - ctm.e) / ctm.a);
+      maxX = Math.min(1440, (r.right - ctm.e) / ctm.a);
+    }
+
+    // Angin: hembusan merambat dari kiri ke kanan, diselingi getaran halus
+    winds.forEach((w) => {
+      const gust = Math.pow(0.5 + 0.5 * Math.sin(t * 0.9 - w.wx * 0.005), 3);
+      const sway = Math.sin(t * 1.3 + w.phase) * 0.55 + Math.sin(t * 2.7 + w.phase * 2) * 0.25;
+      const flutter = Math.sin(t * 7.5 + w.phase * 3) * 0.22 * gust;
+      const angle = w.amp * (sway + gust * 1.3 + flutter);
+      w.el.setAttribute('transform', `rotate(${angle.toFixed(2)} ${w.px} ${w.py})`);
+    });
+
+    flies.forEach((b, i) => {
+      let open: number;
+      if (b.rest > 0) {
+        // Hinggap: sayap buka-tutup pelan
+        b.rest -= dt;
+        open = 0.2 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(t * 2.6 + i), 2);
+        b.tilt *= 0.9;
+        if (b.rest <= 0) {
+          newTarget(b);
+          b.vy = -70;
+        }
+      } else {
+        b.timer -= dt;
+        const dist = Math.hypot(b.tx - b.x, b.ty - b.y);
+        if (b.land && dist < 7) {
+          b.rest = rand(2, 4.5);
+          b.vx = b.vy = 0;
+        } else if (b.timer <= 0 || (!b.land && dist < 25)) {
+          newTarget(b);
+        }
+        b.vx += ((b.tx - b.x) * 0.9 - b.vx * 1.4 + Math.sin(t * 3.1 + i * 4) * 70) * dt;
+        b.vy += ((b.ty - b.y) * 0.9 - b.vy * 1.4 + Math.cos(t * 4.3 + i * 2) * 90) * dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+
+        if (b.glide > 0) b.glide -= dt;
+        else if (!b.land && Math.random() < dt * 0.35) b.glide = rand(0.25, 0.6);
+
+        if (b.glide > 0) {
+          open = 0.9;
+          b.y += 14 * dt;
+        } else {
+          b.flap += dt * (48 + Math.sin(t * 2 + i) * 9);
+          open = 0.15 + 0.85 * Math.abs(Math.cos(b.flap / 2));
+        }
+        const lean = Math.max(-35, Math.min(35, b.vx * 0.35));
+        b.tilt += (lean - b.tilt) * Math.min(1, dt * 5);
+      }
+      const bob = b.rest > 0 || b.glide > 0 ? 0 : Math.sin(b.flap) * 3;
+      b.el.setAttribute('transform', `translate(${b.x.toFixed(1)} ${(b.y + bob).toFixed(1)}) rotate(${b.tilt.toFixed(1)}) scale(${b.size})`);
+      const lift = (1 - open) * 32;
+      b.wings.forEach((w) => {
+        w.setAttribute('transform', `scale(${(Number(w.dataset.wing) * open).toFixed(3)} 1) skewY(${(-lift).toFixed(1)})`);
+      });
+    });
+  };
+  frame = requestAnimationFrame(tick);
+
+  return () => {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    window.removeEventListener('pointermove', onPointer);
+  };
+}
+
+/* ───────────── Lanskap ───────────── */
+
 function MeadowScene({ topColor }: { topColor: string }) {
   const uid = useId().replace(/:/g, '');
   const id = (name: string) => `${name}-${uid}`;
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  useEffect(() => (svgRef.current ? animateNature(svgRef.current) : undefined), []);
+
+  const gradient = (name: string, stops: [string, string][]) => (
+    <linearGradient id={id(name)} x1="0" y1="0" x2="0" y2="1">
+      {stops.map(([offset, color]) => <stop key={offset} offset={offset} stopColor={color} />)}
+    </linearGradient>
+  );
 
   return (
     <svg
+      ref={svgRef}
       aria-hidden="true"
       focusable="false"
       className="absolute inset-0 z-0 h-full w-full pointer-events-none select-none"
@@ -216,40 +398,17 @@ function MeadowScene({ topColor }: { topColor: string }) {
     >
       <style>{SCENE_CSS}</style>
       <defs>
-        <linearGradient id={id('sky')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={topColor} />
-          <stop offset="16%" stopColor="#ffe6c4" />
-          <stop offset="42%" stopColor="#ffc98a" />
-          <stop offset="72%" stopColor="#ffab5c" />
-          <stop offset="100%" stopColor="#ff9b4a" />
-        </linearGradient>
+        {gradient('sky', [['0%', topColor], ['16%', '#ffe6c4'], ['42%', '#ffc98a'], ['72%', '#ffab5c'], ['100%', '#ff9b4a']])}
+        {gradient('hillBack', [['0%', '#b4d94a'], ['100%', '#9bc72c']])}
+        {gradient('hillMid', [['0%', '#97c425'], ['100%', '#82b51d']])}
+        {gradient('hillFront', [['0%', '#8cbd1f'], ['55%', '#9ccb3a'], ['100%', '#d6ec9c']])}
+        {gradient('dirt', [['0%', '#c58e5c'], ['55%', '#bb844f'], ['100%', '#d9b697']])}
+        {gradient('dirtRim', [['0%', '#6b4223'], ['100%', '#a87a55']])}
         <radialGradient id={id('sun')} cx="0.5" cy="0.5" r="0.5">
           <stop offset="0%" stopColor="#fff3d6" stopOpacity="1" />
           <stop offset="35%" stopColor="#ffd08a" stopOpacity="0.65" />
           <stop offset="100%" stopColor="#ff9b4a" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id={id('hillBack')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#b4d94a" />
-          <stop offset="100%" stopColor="#9bc72c" />
-        </linearGradient>
-        <linearGradient id={id('hillMid')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#97c425" />
-          <stop offset="100%" stopColor="#82b51d" />
-        </linearGradient>
-        <linearGradient id={id('hillFront')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#8cbd1f" />
-          <stop offset="55%" stopColor="#9ccb3a" />
-          <stop offset="100%" stopColor="#d6ec9c" />
-        </linearGradient>
-        <linearGradient id={id('dirt')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#c58e5c" />
-          <stop offset="55%" stopColor="#bb844f" />
-          <stop offset="100%" stopColor="#d9b697" />
-        </linearGradient>
-        <linearGradient id={id('dirtRim')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#6b4223" />
-          <stop offset="100%" stopColor="#a87a55" />
-        </linearGradient>
         <radialGradient id={id('dirtShine')} cx="0.5" cy="0.35" r="0.65">
           <stop offset="0%" stopColor="#e2b283" stopOpacity="0.7" />
           <stop offset="100%" stopColor="#e2b283" stopOpacity="0" />
@@ -263,81 +422,46 @@ function MeadowScene({ topColor }: { topColor: string }) {
       <Cloud x={1180} y={112} s={1} dur={52} delay={-4} />
 
       <path d="M0 292 C150 262 300 254 470 276 C650 300 760 322 940 270 C1100 226 1250 246 1440 282 V440 H0 Z" fill={`url(#${id('hillBack')})`} />
-      <Bush x={470} y={300} scale={0.42} delay={-1.5} dark="#4a8a34" mid="#69a43f" light="#93cf5a" />
-      <Bush x={1000} y={292} scale={0.36} delay={-3.5} flip dark="#4a8a34" mid="#69a43f" light="#93cf5a" />
+      <Bush x={470} y={300} scale={0.42} dark="#4a8a34" mid="#69a43f" light="#93cf5a" />
+      <Bush x={1000} y={292} scale={0.36} flip dark="#4a8a34" mid="#69a43f" light="#93cf5a" />
 
       <path d="M0 330 C200 304 420 322 640 336 C860 350 1080 308 1240 306 C1320 305 1390 312 1440 322 V440 H0 Z" fill={`url(#${id('hillMid')})`} />
-      <Bush x={140} y={382} scale={1.12} delay={0} />
-      <Bush x={1320} y={380} scale={1.18} delay={-2.8} flip />
-      <Bush x={405} y={352} scale={0.52} delay={-4.2} />
-      <Bush x={1075} y={350} scale={0.5} delay={-1.1} flip />
+      <Bush x={140} y={382} scale={1.12} />
+      <Bush x={1320} y={380} scale={1.18} flip />
+      <Bush x={405} y={352} scale={0.52} />
+      <Bush x={1075} y={350} scale={0.5} flip />
       <path d="M0 368 C210 354 430 376 700 370 C960 364 1200 372 1440 350 V440 H0 Z" fill={`url(#${id('hillFront')})`} />
 
-      <g>
-        <path
-          d="M176 370 C250 344 390 331 560 326 C800 320 1080 322 1260 336 C1370 346 1420 366 1396 384 C1370 404 1260 408 1120 410 C900 414 640 424 420 420 C300 418 220 410 190 402 C145 398 102 396 176 370 Z"
-          fill={`url(#${id('dirtRim')})`}
-        />
-        <path
-          d="M194 372 C260 350 400 339 566 334 C804 329 1074 331 1240 344 C1340 352 1384 368 1366 382 C1344 398 1250 400 1116 402 C900 406 640 414 424 410 C310 408 235 402 205 396 C155 393 128 394 194 372 Z"
-          fill={`url(#${id('dirt')})`}
-        />
-        <path
-          d="M230 372 C300 352 460 344 700 342 C940 340 1160 346 1290 360 C1230 378 1000 384 760 386 C520 388 300 388 230 372 Z"
-          fill={`url(#${id('dirtShine')})`}
-        />
-        <g fill="#a9703f" opacity="0.8">
-          <ellipse cx="380" cy="368" rx="30" ry="7" />
-          <ellipse cx="560" cy="358" rx="44" ry="9" />
-          <ellipse cx="880" cy="380" rx="36" ry="7" />
-          <ellipse cx="1140" cy="352" rx="26" ry="6" />
-        </g>
-        <g fill="#e2bd98" opacity="0.8">
-          <ellipse cx="560" cy="356" rx="30" ry="4" />
-          <ellipse cx="880" cy="378" rx="24" ry="3" />
-        </g>
-        <g fill="#d8b393" opacity="0.75">
-          <ellipse cx="1180" cy="408" rx="20" ry="5" />
-          <ellipse cx="1290" cy="414" rx="16" ry="4" />
-        </g>
+      <path d="M176 370 C250 344 390 331 560 326 C800 320 1080 322 1260 336 C1370 346 1420 366 1396 384 C1370 404 1260 408 1120 410 C900 414 640 424 420 420 C300 418 220 410 190 402 C145 398 102 396 176 370 Z" fill={`url(#${id('dirtRim')})`} />
+      <path d="M194 372 C260 350 400 339 566 334 C804 329 1074 331 1240 344 C1340 352 1384 368 1366 382 C1344 398 1250 400 1116 402 C900 406 640 414 424 410 C310 408 235 402 205 396 C155 393 128 394 194 372 Z" fill={`url(#${id('dirt')})`} />
+      <path d="M230 372 C300 352 460 344 700 342 C940 340 1160 346 1290 360 C1230 378 1000 384 760 386 C520 388 300 388 230 372 Z" fill={`url(#${id('dirtShine')})`} />
+      <g fill="#a9703f" opacity="0.8">
+        <ellipse cx="380" cy="368" rx="30" ry="7" />
+        <ellipse cx="560" cy="358" rx="44" ry="9" />
+        <ellipse cx="880" cy="380" rx="36" ry="7" />
+        <ellipse cx="1140" cy="352" rx="26" ry="6" />
+      </g>
+      <g fill="#e2bd98" opacity="0.8">
+        <ellipse cx="560" cy="356" rx="30" ry="4" />
+        <ellipse cx="880" cy="378" rx="24" ry="3" />
+        <ellipse cx="1180" cy="408" rx="20" ry="5" />
+        <ellipse cx="1290" cy="414" rx="16" ry="4" />
       </g>
 
-      <Tuft x={78} y={398} s={1.2} delay={0} />
-      <Tuft x={236} y={410} s={1} delay={-1} color="#6aa626" />
-      <Tuft x={452} y={354} s={0.8} delay={-2} />
-      <Tuft x={744} y={338} s={0.9} delay={-0.5} />
-      <Tuft x={990} y={376} s={0.8} delay={-1.6} color="#6aa626" />
-      <Tuft x={1196} y={412} s={1.1} delay={-2.2} />
-      <Tuft x={1378} y={402} s={1.25} delay={-0.8} />
-      <Tuft x={34} y={420} s={1.1} delay={-2.7} color="#74b02c" />
-      <Tuft x={1430} y={424} s={1} delay={-1.3} color="#74b02c" />
-      <Flower x={64} y={414} s={1.1} delay={0} />
-      <Flower x={176} y={398} s={0.9} delay={-1.4} />
-      <Flower x={282} y={428} s={1} delay={-0.7} petal="#fff3f7" />
-      <Flower x={520} y={316} s={0.7} delay={-2.1} />
-      <Flower x={1212} y={316} s={0.7} delay={-1.1} />
-      <Flower x={1300} y={420} s={1} delay={-1.9} />
-      <Flower x={1396} y={412} s={1.15} delay={-0.4} petal="#fff3f7" />
-      <Flower x={826} y={432} s={1} delay={-2.5} />
-      <Flower x={1000} y={430} s={0.95} delay={-0.9} />
+      {TUFTS.map(([x, y, s, delay]) => <Tuft key={x} x={x} y={y} s={s} delay={delay} />)}
+      {FLOWERS.map(([x, y, s, delay, petal]) => <Flower key={x} x={x} y={y} s={s} delay={delay} petal={petal} />)}
+
       {/* Cahaya sore: tint hangat tipis di atas bukit */}
       <rect width="1440" height="440" fill="#ff8a2a" opacity="0.1" />
-      <Butterfly x={300} y={300} color="#ff9ec4" delay={0} dur={11} />
-      <Butterfly x={1060} y={270} color="#ffd24d" delay={-5} dur={13} />
+      {BUTTERFLIES.map((b, i) => <Butterfly key={i} {...b} gid={id(`wing${i}`)} />)}
     </svg>
   );
 }
 
 /**
  * Kucing pixel bebas berkeliaran di lanskap padang bukit full-bleed.
- * Latar SVG inline berisi bukit, semak, rumput, bunga, awan, dan kupu-kupu.
  */
-export default function InteractivePixelCat({
-  height,
-  messages,
-  className = '',
-  topColor = '#F4F7FC',
-}: Props) {
+export default function InteractivePixelCat({ height, messages, className = '', topColor = '#F4F7FC' }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
@@ -421,17 +545,12 @@ export default function InteractivePixelCat({
     <div
       ref={sceneRef}
       className={`relative w-full overflow-hidden select-none ${className}`}
-      style={{
-        height: height ?? 'clamp(280px, 33vw, 440px)',
-      }}
+      style={{ height: height ?? 'clamp(280px, 33vw, 440px)' }}
       aria-label="Area kucing pixel berjalan di jalur tanah"
     >
       <style>{`.pc-cat-stage .pxcat-wrap.pxcat-in::after { display: none; }`}</style>
       <MeadowScene topColor={topColor} />
-      <div
-        ref={boxRef}
-        className="pc-cat-stage absolute inset-y-0 left-[10%] right-[7%] z-[2]"
-      >
+      <div ref={boxRef} className="pc-cat-stage absolute inset-y-0 left-[10%] right-[7%] z-[2]">
         <div
           ref={shadowRef}
           aria-hidden="true"
@@ -445,7 +564,7 @@ export default function InteractivePixelCat({
           }}
         />
       </div>
-      {/* Tepi atas: memudar dari warna section di atasnya (pasir pantai di Skills) */}
+      {/* Tepi atas: memudar dari warna section di atasnya */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 z-[1]"

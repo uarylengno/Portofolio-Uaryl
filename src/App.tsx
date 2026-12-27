@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 // ===== Layout =====
 import { Navbar, Footer } from './components/layout';
 
@@ -13,13 +15,30 @@ import { Services, Certificates, ContactSection } from './components/portfolio-s
 // ===== Context =====
 import { LanguageProvider } from './contexts/LanguageContext';
 
+type PortfolioTheme = 'light' | 'night';
+const THEME_STORAGE_KEY = 'portfolio-theme';
+
 function App() {
+  const [theme, setTheme] = useState<PortfolioTheme>(() => {
+    if (typeof window === 'undefined') return 'light';
+    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'night' ? 'night' : 'light';
+  });
+
+  useEffect(() => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((current) => (current === 'light' ? 'night' : 'light'));
+
   return (
     // Provider bahasa membungkus seluruh aplikasi (ID/EN)
     <LanguageProvider>
-      <main className="font-sans antialiased text-dark bg-background selection:bg-accent selection:text-dark">
+      <main
+        data-theme={theme}
+        className="portfolio-app min-h-screen font-sans antialiased text-dark bg-background selection:bg-accent selection:text-dark"
+      >
         {/* Navigasi atas */}
-        <Navbar />
+        <Navbar theme={theme} onToggleTheme={toggleTheme} />
 
         {/* 1. Hero / Beranda */}
         <Hero />
