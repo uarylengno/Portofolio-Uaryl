@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 // ===== Layout =====
 import { Navbar, Footer } from './components/layout';
@@ -6,14 +6,14 @@ import { Navbar, Footer } from './components/layout';
 // ===== Sections: Home =====
 import { Hero, About, SelectedWorks, Designs, Skills } from './components/home-sections';
 
-// ===== Sections: Experience =====
-import { Experience, Education } from './components/experience-sections';
-
-// ===== Sections: Portfolio =====
-import { Services, Certificates, ContactSection } from './components/portfolio-sections';
-
 // ===== Context =====
 import { LanguageProvider } from './contexts/LanguageContext';
+
+const Experience = lazy(() => import('./components/experience-sections').then((module) => ({ default: module.Experience })));
+const Education = lazy(() => import('./components/experience-sections').then((module) => ({ default: module.Education })));
+const Certificates = lazy(() => import('./components/portfolio-sections').then((module) => ({ default: module.Certificates })));
+const Services = lazy(() => import('./components/portfolio-sections').then((module) => ({ default: module.Services })));
+const ContactSection = lazy(() => import('./components/portfolio-sections').then((module) => ({ default: module.ContactSection })));
 
 type PortfolioTheme = 'light' | 'night';
 const THEME_STORAGE_KEY = 'portfolio-theme';
@@ -56,19 +56,19 @@ function App() {
         <Designs />
 
         {/* 6. Experience / Pengalaman */}
-        <Experience />
+        <Suspense fallback={null}><Experience /></Suspense>
 
         {/* 7. Education / Pendidikan */}
-        <Education />
+        <Suspense fallback={null}><Education /></Suspense>
 
         {/* 8. Certificates / Sertifikat */}
-        <Certificates />
+        <Suspense fallback={null}><Certificates /></Suspense>
 
         {/* 9. Services / Layanan */}
-        <Services />
+        <Suspense fallback={null}><Services /></Suspense>
 
         {/* 10. Contact / Kontak */}
-        <ContactSection />
+        <Suspense fallback={null}><ContactSection /></Suspense>
 
         {/* 11. Footer */}
         <Footer />

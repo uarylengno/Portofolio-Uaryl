@@ -1,9 +1,11 @@
 // ============================================================
 // IMPORT
 // ============================================================
-import { useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   motion,
+  AnimatePresence,
   MotionConfig,
   useInView,
   useMotionTemplate,
@@ -13,7 +15,7 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react';
-import { Code, PenTool, Server, Zap, Sparkles, GraduationCap } from 'lucide-react';
+import { Code, PenTool, Server, Zap, Sparkles, GraduationCap, X, ChevronLeft, ChevronRight, BookOpen, Sprout, Users, Palette, Monitor, Wrench, Camera, Rocket, Compass, Star, type LucideIcon } from 'lucide-react';
 
 import { APP_CONFIG } from '../appConfig';
 import { APP_CONFIG_EN } from '../appConfigEn';
@@ -373,14 +375,1665 @@ function SchoolLogo({ src, name, index }: { src?: string; name: string; index: n
   );
 }
 
+// ============================================================
+// CERITA SEKOLAH
+// Cerita dicocokkan otomatis dengan nama sekolah di appConfig (lihat "match"),
+// jadi urutan sekolahnya bebas. Setiap teks ditulis: ['Indonesia', 'English']
+// ============================================================
+type Pair = [string, string];
+
+type SchoolStory = {
+  match: RegExp;
+  headline: Pair;
+  chapters: { icon: LucideIcon; title: Pair; points: Pair[]; paragraphs: Pair[] }[]; // points = subjudul tiap paragraf
+  highlights: Pair[]; // label singkat di halaman judul
+  lesson: Pair;
+  photos: string[]; // contoh: ['/assets/images/kenangan1.webp']
+};
+
+const SCHOOL_STORIES: SchoolStory[] = [
+  // ==================== SMP ====================
+  {
+    match: /smp|menengah pertama|junior high/i,
+    headline: ['Di Sinilah Semuanya Bermula', 'Where It All Began'],
+    chapters: [
+      {
+        icon: Sprout,
+        title: ['Awal perjalanan', 'The beginning'],
+        points: [['Masa yang berkesan', 'A memorable time'], ['Lingkungan baru', 'New surroundings']],
+        paragraphs: [
+          [
+            'Perjalanan pendidikanku dimulai di SMP Negeri 3 Tanjunganom. Masa SMP menjadi salah satu bagian yang cukup berkesan dalam hidupku.',
+            'My educational journey began at SMP Negeri 3 Tanjunganom. Junior high became one of the more memorable parts of my life.',
+          ],
+          [
+            'Di sinilah aku mulai mengenal lingkungan pertemanan yang lebih luas, belajar beradaptasi, dan mendapatkan berbagai pengalaman baru.',
+            'This is where I met a wider circle of friends, learned to adapt, and gained all kinds of new experiences.',
+          ],
+        ],
+      },
+      {
+        icon: Users,
+        title: ['Mengenal organisasi lewat OSIS', 'Discovering OSIS'],
+        points: [['Mulai berorganisasi', 'Joining in'], ['Yang aku pelajari', 'What I learned'], ['Arti kerja sama', 'What teamwork means']],
+        paragraphs: [
+          [
+            'Tidak hanya mengikuti kegiatan belajar mengajar, aku juga mulai mengenal dunia organisasi melalui kegiatan OSIS (Organisasi Siswa Intra Sekolah).',
+            'Beyond classes, I also started to discover organisations through OSIS, the student council.',
+          ],
+          [
+            'Keikutsertaanku menjadi pengalaman berharga karena aku belajar bekerja sama dengan orang lain, menjalankan tanggung jawab, berkomunikasi, dan ikut berkontribusi dalam kegiatan sekolah.',
+            'Taking part was valuable because I learned to work with others, carry responsibility, communicate, and contribute to school activities.',
+          ],
+          [
+            'Melalui OSIS, aku mulai memahami bahwa sebuah kegiatan tidak bisa berjalan hanya dengan satu orang. Dibutuhkan kerja sama, kekompakan, ide, dan tanggung jawab dari setiap anggota.',
+            'Through OSIS I came to understand that no event runs on one person alone. It takes teamwork, unity, ideas, and responsibility from every member.',
+          ],
+        ],
+      },
+      {
+        icon: Palette,
+        title: ['Percikan pertama kreativitas', 'The first creative spark'],
+        points: [['Suka dunia visual', 'Drawn to visuals'], ['Menjadi hobi', 'Becoming a hobby']],
+        paragraphs: [
+          [
+            'Masa SMP juga menjadi awal perjalanan kreativitas dan ketertarikanku terhadap dunia visual. Aku mulai menyukai hal-hal yang berhubungan dengan desain dan tampilan visual.',
+            'Junior high was also where my creativity and interest in the visual world began. I started to love anything to do with design.',
+          ],
+          [
+            'Ketertarikan tersebut perlahan berkembang menjadi salah satu hobi yang terus aku tekuni hingga sekarang.',
+            'That interest slowly grew into a hobby I still pursue today.',
+          ],
+        ],
+      },
+      {
+        icon: Compass,
+        title: ['Belajar beradaptasi', 'Learning to adapt'],
+        points: [['Wajah-wajah baru', 'New faces'], ['Mengenal diri', 'Knowing myself']],
+        paragraphs: [
+          [
+            'Masuk ke lingkungan yang lebih luas berarti bertemu banyak orang dengan sifat dan cara berpikir yang berbeda. Pelan-pelan aku belajar menyesuaikan diri, mendengarkan, dan menghargai perbedaan itu.',
+            'Entering a wider world meant meeting people with different characters and ways of thinking. Little by little I learned to adjust, listen, and respect those differences.',
+          ],
+          [
+            'Dari pergaulan dan kegiatan sehari-hari, aku mulai mengenali apa yang aku sukai dan apa yang masih perlu aku pelajari. Proses itu sederhana, tetapi sangat berarti buatku.',
+            'Through friendships and daily activities I began to see what I enjoyed and what I still had to learn. A simple process, but it meant a lot to me.',
+          ],
+        ],
+      },
+      {
+        icon: Star,
+        title: ['Bekal yang terbawa', 'What I carried forward'],
+        points: [['Tanggung jawab', 'Responsibility'], ['Keberanian', 'Courage'], ['Untuk langkah berikutnya', 'For the next step']],
+        paragraphs: [
+          [
+            'Pengalaman di OSIS membuatku paham bahwa tugas sekecil apa pun tetap penting. Ketika satu orang menjalankan bagiannya dengan sungguh-sungguh, seluruh tim ikut terbantu.',
+            'OSIS showed me that even the smallest task matters. When one person does their part properly, the whole team benefits.',
+          ],
+          [
+            'Berorganisasi juga melatihku untuk lebih berani berkomunikasi dan ikut ambil bagian, bukan hanya menjadi penonton.',
+            'Being in an organisation also trained me to speak up and take part instead of only watching.',
+          ],
+          [
+            'Kerja sama, tanggung jawab, dan ketertarikan pada desain yang tumbuh di masa SMP kemudian ikut aku bawa ke jenjang berikutnya.',
+            'The teamwork, responsibility, and love of design that grew in junior high came with me into the next stage.',
+          ],
+        ],
+      },
+    ],
+    highlights: [['OSIS', 'Student Council'], ['Belajar beradaptasi', 'Learning to adapt'], ['Mulai suka desain', 'Discovering design']],
+    lesson: [
+      'Hal besar tidak dikerjakan sendirian.',
+      'Big things are never done alone.',
+    ],
+    photos: [],
+  },
+  // ==================== SMK ====================
+  {
+    match: /smk|vocational/i,
+    headline: ['Saat Teknologi Bertemu Kreativitas', 'When Technology Met Creativity'],
+    chapters: [
+      {
+        icon: Monitor,
+        title: ['Memilih jurusan TKJ', 'Choosing network engineering'],
+        points: [['Babak baru', 'A new step'], ['Keputusan penting', 'A key decision'], ['Yang dipelajari', 'What I studied']],
+        paragraphs: [
+          [
+            'Setelah menyelesaikan SMP, aku melanjutkan perjalanan ke SMK Negeri 1 Gondang Nganjuk dengan mengambil jurusan Teknik Komputer dan Jaringan (TKJ).',
+            'After junior high, I went on to SMK Negeri 1 Gondang Nganjuk, majoring in Computer and Network Engineering (TKJ).',
+          ],
+          [
+            'Keputusan memilih jurusan TKJ menjadi salah satu langkah penting dalam hidupku. Di sini, aku mulai mengenal dunia teknologi informasi lebih dalam.',
+            'Choosing TKJ was one of the most important steps of my life. Here I got to know information technology much more deeply.',
+          ],
+          [
+            'Aku belajar mengenai komputer, jaringan, perangkat keras, perangkat lunak, serta berbagai hal yang berkaitan dengan perkembangan teknologi.',
+            'I learned about computers, networks, hardware, software, and many things related to how technology develops.',
+          ],
+        ],
+      },
+      {
+        icon: Wrench,
+        title: ['Belajar lewat praktik', 'Learning by doing'],
+        points: [['Teori dan praktik', 'Theory and practice'], ['Kendala', 'Obstacles'], ['Hikmahnya', 'The takeaway']],
+        paragraphs: [
+          [
+            'Pengalaman belajar di SMK terasa berbeda dibandingkan ketika masih SMP. Aku tidak hanya mempelajari teori di kelas, tetapi juga mendapat kesempatan praktik secara langsung.',
+            'Studying at vocational school felt different from junior high. Besides theory in class, I got to practise hands-on.',
+          ],
+          [
+            'Terkadang aku harus menghadapi berbagai kesulitan, mulai dari konfigurasi jaringan yang tidak berjalan, kesalahan saat praktik, hingga permasalahan teknis lainnya.',
+            'Sometimes I ran into difficulties: network configurations that would not work, mistakes during practice, and other technical problems.',
+          ],
+          [
+            'Namun, pengalaman tersebut mengajarkanku untuk lebih teliti, sabar, dan tidak mudah menyerah ketika menghadapi masalah.',
+            'Still, those experiences taught me to be careful, patient, and not to give up easily when facing a problem.',
+          ],
+        ],
+      },
+      {
+        icon: PenTool,
+        title: ['Desain grafis makin berkembang', 'Design keeps growing'],
+        points: [['Berkarya visual', 'Making visuals'], ['Makna desain', 'What design means'], ['Dua dunia', 'Two worlds']],
+        paragraphs: [
+          [
+            'Selain bidang teknologi, ketertarikanku terhadap desain grafis juga semakin berkembang. Aku senang membuat berbagai karya visual, mengeksplorasi kombinasi warna, dan mengatur tata letak.',
+            'Alongside technology, my interest in graphic design grew too. I enjoyed creating visual work, exploring colour combinations, and arranging layouts.',
+          ],
+          [
+            'Bagiku, desain bukan hanya tentang membuat sesuatu terlihat menarik, tetapi juga bagaimana sebuah karya mampu menyampaikan pesan dengan baik.',
+            'To me, design is not only about making something look good, but about how well a work delivers its message.',
+          ],
+          [
+            'Dari sinilah aku mulai memahami bahwa teknologi dan kreativitas merupakan dua bidang yang bisa berjalan beriringan.',
+            'This is where I began to understand that technology and creativity can go hand in hand.',
+          ],
+        ],
+      },
+      {
+        icon: Compass,
+        title: ['Cara berpikir baru', 'A new way of thinking'],
+        points: [['Mencari penyebab', 'Finding the cause'], ['Tidak asal mencoba', 'No random guessing'], ['Bangkit lagi', 'Trying again']],
+        paragraphs: [
+          [
+            'Menghadapi masalah teknis mengajarkanku bahwa setiap error punya penyebab. Tugasku bukan panik, melainkan memeriksa langkah demi langkah sampai menemukannya.',
+            'Technical problems taught me that every error has a cause. My job is not to panic, but to check step by step until I find it.',
+          ],
+          [
+            'Praktik membuatku terbiasa lebih teliti. Satu pengaturan yang terlewat saja bisa membuat semuanya tidak berjalan seperti seharusnya.',
+            'Practice made me more careful. A single missed setting can stop everything from working as it should.',
+          ],
+          [
+            'Ketika hasilnya belum sesuai, aku belajar untuk sabar, mencoba lagi, dan tidak mudah menyerah. Saat akhirnya berhasil, rasa puasnya sepadan dengan usahanya.',
+            'When results fell short, I learned to be patient, try again, and not give up. When it finally worked, the satisfaction was worth the effort.',
+          ],
+        ],
+      },
+      {
+        icon: Rocket,
+        title: ['Bekal menuju kuliah', 'Ready for university'],
+        points: [['Dua kemampuan', 'Two skills'], ['Fondasi', 'Foundation'], ['Langkah selanjutnya', 'Next step']],
+        paragraphs: [
+          [
+            'Di masa SMK, dua hal tumbuh bersamaan dalam diriku: kemampuan teknis dari jurusan TKJ dan kepekaan visual dari desain grafis.',
+            'At vocational school two things grew side by side in me: technical skill from TKJ and a visual eye from graphic design.',
+          ],
+          [
+            'Pengetahuan tentang komputer dan jaringan menjadi fondasi yang membuatku ingin mendalami dunia teknologi informasi lebih jauh.',
+            'Knowing computers and networks became the foundation that made me want to go deeper into information technology.',
+          ],
+          [
+            'Aku menutup masa SMK dengan satu keyakinan: teknologi membantu sebuah ide bekerja, dan desain membantu ide itu tersampaikan.',
+            'I finished vocational school with one belief: technology makes an idea work, and design helps it be understood.',
+          ],
+        ],
+      },
+    ],
+    highlights: [['Jurusan TKJ', 'Network Engineering'], ['Praktik langsung', 'Hands-on practice'], ['Desain grafis', 'Graphic design']],
+    lesson: [
+      'Teknologi dan kreativitas bisa berjalan beriringan.',
+      'Technology and creativity can go hand in hand.',
+    ],
+    photos: [],
+  },
+  // ==================== KULIAH ====================
+  {
+    match: /politeknik|polije|polytechnic|jember/i,
+    headline: ['Babak Baru: Menjadi Mahasiswa', 'A New Chapter: University Life'],
+    chapters: [
+      {
+        icon: GraduationCap,
+        title: ['Menjadi mahasiswa', 'Becoming a university student'],
+        points: [['Masuk Polije', 'Entering Polije'], ['Belajar mandiri', 'Growing independent']],
+        paragraphs: [
+          [
+            'Setelah melewati perjalanan panjang di bangku sekolah, akhirnya aku mendapatkan kesempatan melanjutkan ke Politeknik Negeri Jember (Polije), D4 Teknik Informatika, PSDKU Nganjuk.',
+            'After a long journey through school, I had the chance to continue to Politeknik Negeri Jember (Polije), Informatics Engineering (D4), Nganjuk campus.',
+          ],
+          [
+            'Lingkungan perkuliahan mengajarkanku untuk lebih mandiri, mampu mengatur waktu, bertanggung jawab terhadap tugas, serta berinisiatif mengembangkan kemampuan diri.',
+            'University life taught me to be independent, manage my time, be responsible for my work, and take the initiative to grow.',
+          ],
+        ],
+      },
+      {
+        icon: Code,
+        title: ['Ngoding dan proyek Lotus', 'Coding and the Lotus project'],
+        points: [['Ilmu yang dipelajari', 'What I studied'], ['Proyek Lotus', 'The Lotus project'], ['Tantangan tim', 'Team challenges']],
+        paragraphs: [
+          [
+            'Selama kuliah, aku mempelajari pemrograman, pengembangan aplikasi, pembuatan website, pengelolaan basis data, hingga berbagai teknologi yang digunakan dalam dunia industri.',
+            'At university I studied programming, app development, web development, database management, and technologies used in industry.',
+          ],
+          [
+            'Salah satu pengalaman berkesan adalah mengerjakan aplikasi dan website Lotus SMP Negeri 1 Loceret bersama teman-teman, menerapkan ilmu kuliah ke kebutuhan nyata.',
+            'One memorable experience was building the Lotus app and website for SMP Negeri 1 Loceret with friends, applying our studies to a real need.',
+          ],
+          [
+            'Tentu prosesnya tidak selalu mudah: pembagian tugas, komunikasi kelompok, penyelesaian fitur, hingga deadline. Dari situ aku belajar kerja sama tim, manajemen waktu, tanggung jawab, dan memecahkan masalah bersama.',
+            'It was not always easy: splitting tasks, team communication, finishing features, and deadlines. That is where I learned teamwork, time management, responsibility, and solving problems together.',
+          ],
+        ],
+      },
+      {
+        icon: Camera,
+        title: ['HMJTI, Divisi PDD', 'The IT student association'],
+        points: [['Bergabung', 'Joining'], ['Peranku', 'My role'], ['Lebih dari akademik', 'Beyond academics'], ['Pengalaman nyata', 'Real experience']],
+        paragraphs: [
+          [
+            'Di bangku kuliah aku kembali tertarik berorganisasi, dan bergabung dengan Himpunan Mahasiswa Jurusan Teknologi Informasi (HMJTI) Politeknik Negeri Jember.',
+            'At university I wanted to be in an organisation again, and joined the Information Technology Student Association (HMJTI).',
+          ],
+          [
+            'Aku terlibat di Departemen Kominfo, khususnya Divisi PDD (Publikasi, Dekorasi, dan Dokumentasi), terutama dalam desain grafis, publikasi, dan dokumentasi.',
+            'I served in the Communication and Information Department, in the Publication, Decoration, and Documentation Division, mostly on design, publicity, and documentation.',
+          ],
+          [
+            'Aku belajar bahwa kemampuan akademik saja tidak cukup. Kita juga harus mampu berkomunikasi, bekerja sama, menghargai pendapat orang lain, mengelola waktu, dan menuntaskan tanggung jawab.',
+            'I learned that academic skill alone is not enough. We also need to communicate, cooperate, respect other opinions, manage time, and follow through.',
+          ],
+          [
+            'Berdiskusi, menyusun konsep, berkoordinasi, hingga menghadapi tantangan acara: banyak pengalaman yang tidak bisa didapat hanya dengan duduk di kelas. Aku juga mendapat teman dan relasi baru.',
+            'Discussing, shaping concepts, coordinating, and handling event challenges: much of this cannot be learned just sitting in class. I also gained new friends and connections.',
+          ],
+        ],
+      },
+      {
+        icon: Rocket,
+        title: ['Aril Engno Creative', 'Aril Engno Creative'],
+        points: [['Hobi utama', 'My passion'], ['Jenis karya', 'What I make'], ['Membangun brand', 'Building a brand'], ['Cerita di balik desain', 'Stories behind design']],
+        paragraphs: [
+          [
+            'Selain teknologi dan organisasi, ada satu hal yang sangat aku sukai: desain grafis. Kreativitas adalah salah satu caraku mengekspresikan ide dan menyampaikan pesan.',
+            'Besides technology and organisations, there is one thing I really love: graphic design. Creativity is one way I express ideas and deliver messages.',
+          ],
+          [
+            'Aku senang membuat poster, infografis, materi publikasi, branding, serta desain media sosial. Ketertarikan itu berkembang menjadi kemampuan yang terus aku asah.',
+            'I enjoy making posters, infographics, publicity material, branding, and social media designs. The interest grew into a skill I keep sharpening.',
+          ],
+          [
+            'Aku membangun identitas kreatif lewat Aril Engno Creative, mengikuti kompetisi, dan mendapatkan sejumlah pencapaian yang memotivasiku untuk terus meningkatkan kualitas karya.',
+            'I built my creative identity through Aril Engno Creative, entered competitions, and earned achievements that motivate me to keep improving.',
+          ],
+          [
+            'Aku percaya setiap desain memiliki cerita. Dunia desain dan teknologi yang aku pelajari saling berhubungan erat, memberi ruang untuk terus berinovasi.',
+            'I believe every design has a story. Design and the technology I study are closely linked, giving room to keep innovating.',
+          ],
+        ],
+      },
+      {
+        icon: Compass,
+        title: ['Belajar dari tantangan', 'Learning from challenges'],
+        points: [['Dulu', 'Back then'], ['Berkembang', 'Growing'], ['Pelajaran', 'Lessons']],
+        paragraphs: [
+          [
+            'Jika melihat kembali perjalanan dari SMP hingga menjadi mahasiswa, ada banyak perubahan dalam diriku. Dulu aku hanyalah siswa yang datang untuk belajar dan menyelesaikan tugas.',
+            'Looking back from junior high to university, I have changed a lot. I used to be a student who simply came to study and finish assignments.',
+          ],
+          [
+            'Seiring waktu, aku mulai berani mengambil tanggung jawab, mengikuti organisasi, mengembangkan kreativitas, dan mencoba berbagai hal baru.',
+            'Over time I dared to take responsibility, join organisations, develop my creativity, and try new things.',
+          ],
+          [
+            'Tidak semua berjalan sesuai harapan. Ada kalanya aku lelah dengan banyaknya tugas, kesulitan mengerjakan proyek, atau berbeda pendapat dalam organisasi. Namun setiap pengalaman punya pelajarannya.',
+            'Not everything went as hoped. Sometimes I was tired from the workload, struggled with projects, or disagreed with others. Still, every experience has its lesson.',
+          ],
+        ],
+      },
+      {
+        icon: Star,
+        title: ['Harapan dan impian', 'Hopes and dreams'],
+        points: [['Kemampuan', 'Skills'], ['Aril Engno Creative', 'Aril Engno Creative'], ['Arti kuliah', 'What university means'], ['Pribadi yang dituju', 'Who I want to be']],
+        paragraphs: [
+          [
+            'Perjalananku masih panjang. Aku ingin terus mengembangkan kemampuan pemrograman, website, aplikasi, dan desain kreatif.',
+            'My journey is still long. I want to keep developing in programming, websites, apps, and creative design.',
+          ],
+          [
+            'Aku juga ingin mengembangkan Aril Engno Creative agar menjadi wadah kreatif yang lebih besar dan bermanfaat bagi banyak orang.',
+            'I also want to grow Aril Engno Creative into a bigger creative space that benefits many people.',
+          ],
+          [
+            'Bagiku, kuliah bukan sekadar mendapat gelar sarjana terapan, tetapi proses membangun karakter, memperluas wawasan, memperbanyak relasi, dan bersiap menghadapi dunia kerja serta kehidupan.',
+            'To me, university is more than an applied degree. It is building character, widening horizons, making connections, and preparing for work and life.',
+          ],
+          [
+            'Aku ingin menjadi pribadi yang kreatif, komunikatif, bertanggung jawab, dan mampu memberi kontribusi positif bagi lingkungan sekitar.',
+            'I want to be creative, communicative, responsible, and able to contribute positively to those around me.',
+          ],
+        ],
+      },
+    ],
+    highlights: [['Lotus SMPN 1 Loceret', 'Lotus project'], ['HMJTI Kominfo', 'HMJTI'], ['Aril Engno Creative', 'Aril Engno Creative']],
+    lesson: [
+      'Setiap orang punya proses dan waktunya masing-masing. Yang penting tetap mau belajar, berani mencoba, dan tidak berhenti berkembang.',
+      'Everyone has their own process and timing. What matters is to keep learning, dare to try, and never stop growing.',
+    ],
+    photos: [],
+  },
+];
+
+// Dipakai jika ada sekolah yang belum punya cerita
+const EMPTY_STORY: SchoolStory = {
+  match: /^$/,
+  headline: ['Cerita segera hadir', 'Story coming soon'],
+  chapters: [],
+  highlights: [],
+  lesson: ['', ''],
+  photos: [],
+};
+
+type EducationData = { school: string; major?: string; achievements?: string; year?: string; logo?: string };
+
+// ---------- Huruf buku (Google Fonts) ----------
+const TITLE_FONT = "'Cinzel', 'Times New Roman', serif"; // judul
+const BODY_FONT = "'Lora', Georgia, serif"; // isi cerita
+
+function useBookFonts() {
+  useEffect(() => {
+    if (document.getElementById('book-fonts')) return;
+    const link = document.createElement('link');
+    link.id = 'book-fonts';
+    link.rel = 'stylesheet';
+    link.href =
+      'https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Lora:ital,wght@0,400;0,600;0,700;1,400&display=swap';
+    document.head.appendChild(link);
+  }, []);
+}
+
+// ---------- Tekstur buku (dibuat dengan SVG, tanpa file gambar) ----------
+const grain = (frequency: number, opacity: number) =>
+  `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='${frequency}' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='${opacity}'/%3E%3C/svg%3E")`;
+
+const PAPER = `${grain(0.8, 0.16)}, linear-gradient(#fdf8ea, #f6eed8)`;
+const LEATHER = `${grain(0.55, 0.45)}, linear-gradient(135deg, #1e2a6b, #0d1238 60%, #19235c)`;
+const pageEdges = (direction: string) =>
+  `linear-gradient(${direction}, #19235c 0 3px, transparent 3px calc(100% - 3px), #19235c calc(100% - 3px)), repeating-linear-gradient(${direction}, #f4ead0 0 2px, #b7a57b 2px 3px)`;
+const COVER_EDGE_SIDE = pageEdges('90deg');
+const COVER_EDGE_FLAT = pageEdges('180deg');
+const PAGE_TURN = { duration: 0.95, ease: [0.45, 0.05, 0.25, 1] } as const;
+
+// Satu halaman kertas. side menentukan arah bayangan lipatan tengah buku
+function Paper({ side, number, children }: { side: 'left' | 'right'; number?: number; children?: React.ReactNode }) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // jika isi lebih tinggi dari halaman, huruf diperkecil sedikit demi sedikit sampai muat
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const content = body?.firstElementChild as HTMLElement | null;
+    if (!body || !content) return;
+    const fit = () => {
+      let zoom = 1;
+      content.style.zoom = '1';
+      while (body.scrollHeight > body.clientHeight + 1 && zoom > 0.72) {
+        zoom -= 0.03;
+        content.style.zoom = String(zoom);
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(body);
+    document.fonts?.ready.then(fit);
+    return () => observer.disconnect();
+  });
+
+  return (
+    <div
+      className={`relative flex h-full w-full flex-col overflow-hidden text-[#2b2416] ${
+        side === 'left' ? 'rounded-l-xl' : 'rounded-r-xl'
+      }`}
+      style={{ backgroundImage: PAPER, fontFamily: BODY_FONT }}
+    >
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-6 pb-3 pt-8 max-md:pr-14 sm:px-9">{children}</div>
+      <p className={`shrink-0 px-8 pb-3 text-xs italic text-[#8a7a56] ${side === 'left' ? 'text-left' : 'text-right'}`}>
+        {number ?? ''}
+      </p>
+      {/* bayangan lengkung di dekat jilidan */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-y-0 w-14 ${side === 'left' ? 'right-0' : 'left-0'}`}
+        style={{
+          background: `linear-gradient(${side === 'left' ? 'to left' : 'to right'}, rgba(60,40,10,0.32), rgba(60,40,10,0.08) 35%, transparent)`,
+        }}
+      />
+    </div>
+  );
+}
+
+// Sampul tebal yang membuka: kaku dan lurus seperti karton
+function Sheet({
+  from,
+  to,
+  front,
+  back,
+  half,
+  delay = 0,
+  onDone,
+}: {
+  from: number;
+  to: number;
+  front: React.ReactNode;
+  back: React.ReactNode;
+  half: boolean; // true = hanya selebar halaman kanan
+  delay?: number;
+  onDone: () => void;
+}) {
+  const shade = (
+    <motion.div
+      aria-hidden="true"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: [0, 1, 0] }}
+      transition={{ ...PAGE_TURN, delay }}
+      className="pointer-events-none absolute inset-0"
+      style={{ background: 'linear-gradient(to right, rgba(0,0,0,0.45), rgba(255,255,255,0.18) 45%, rgba(0,0,0,0.3))' }}
+    />
+  );
+
+  return (
+    <motion.div
+      initial={{ rotateY: from }}
+      animate={{ rotateY: to }}
+      transition={{ ...PAGE_TURN, delay }}
+      onAnimationComplete={onDone}
+      className={`absolute inset-y-0 right-0 z-20 ${half ? 'w-1/2' : 'w-full'}`}
+      style={{ transformOrigin: 'left center', transformStyle: 'preserve-3d' }}
+    >
+      <div
+        className="absolute inset-0"
+        style={{ transform: 'translateZ(13px)', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
+      >
+        {front}
+        {shade}
+      </div>
+      <div
+        className="absolute inset-0"
+        style={{ transform: 'rotateY(180deg)', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
+      >
+        {half && <div className="absolute -inset-y-2 -left-2 right-0 rounded-l-xl" style={{ backgroundImage: LEATHER }} />}
+        <div className="relative h-full w-full">{back}</div>
+        {shade}
+      </div>
+      {/* sisi tebal sampul */}
+      <div
+        className="absolute inset-y-0"
+        style={{ right: -6.5, width: 13, transform: 'translateZ(6.5px) rotateY(90deg)', background: COVER_EDGE_SIDE }}
+      />
+      <div
+        className="absolute left-0 right-0"
+        style={{ top: -6.5, height: 13, transform: 'translateZ(6.5px) rotateX(90deg)', background: COVER_EDGE_FLAT }}
+      />
+      <div
+        className="absolute left-0 right-0"
+        style={{ bottom: -6.5, height: 13, transform: 'translateZ(6.5px) rotateX(-90deg)', background: COVER_EDGE_FLAT }}
+      />
+    </motion.div>
+  );
+}
+
+// ---------- Lembar kertas yang dilipat dari sudut bawah ----------
+type Point = [number, number];
+
+// memotong bidang dengan garis lipatan (keep = 1 sisi sudut, -1 sisi lainnya)
+function cutPolygon(points: Point[], mx: number, my: number, nx: number, ny: number, keep: number) {
+  const side = ([x, y]: Point) => keep * ((x - mx) * nx + (y - my) * ny);
+  const result: Point[] = [];
+  points.forEach((a, i) => {
+    const b = points[(i + 1) % points.length];
+    const da = side(a);
+    const db = side(b);
+    if (da >= 0) result.push(a);
+    if (da * db < 0) {
+      const u = da / (da - db);
+      result.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+    }
+  });
+  return result;
+}
+
+const clipPath = (points: Point[]) =>
+  points.length < 3 ? 'polygon(0 0, 0 0, 0 0)' : `polygon(${points.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(', ')})`;
+
+// from/to: 0 = lembar di halaman kanan, 1 = sudah pindah ke halaman kiri.
+// Bagian yang terangkat digulung mengikuti silinder: dipotong menjadi beberapa pita,
+// masing-masing dimiringkan sesuai posisinya pada lengkungan.
+function FoldPage({
+  front,
+  back,
+  from,
+  to,
+  duration,
+  delay = 0,
+  order,
+  bands = 10,
+  className,
+  onDone,
+}: {
+  front: React.ReactNode;
+  back: React.ReactNode;
+  from: number;
+  to: number;
+  duration: number;
+  delay?: number;
+  order?: number; // urutan di tumpukan (0 = paling atas di halaman kiri)
+  bands?: number;
+  className: string;
+  onDone?: () => void;
+}) {
+  const id = useId().replace(/:/g, '');
+  const rootRef = useRef<HTMLDivElement>(null);
+  const frontRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLDivElement>(null);
+  const bandRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const castRef = useRef<SVGSVGElement>(null);
+  const underRef = useRef<SVGLinearGradientElement>(null);
+  const done = useRef(onDone);
+  done.current = onDone;
+
+  useEffect(() => {
+    let frame = 0;
+    const start = performance.now();
+
+    const draw = (now: number) => {
+      const root = rootRef.current;
+      const page = frontRef.current;
+      const flap = backRef.current;
+      const cast = castRef.current;
+      if (!root || !page || !flap || !cast) return;
+
+      const raw = Math.min(1, Math.max(0, ((now - start) / 1000 - delay) / duration));
+      const eased = raw * raw * (3 - 2 * raw);
+      const t = from + (to - from) * eased;
+      const width = root.clientWidth;
+      const height = root.clientHeight;
+      if (order !== undefined) root.style.zIndex = String(t > 0.5 ? 20 - order : 10 + order);
+
+      // posisi ujung sudut yang ditarik, melintasi halaman lewat jalur melengkung
+      const px = width * Math.cos(Math.PI * t);
+      const py = height - Math.sin(Math.PI * t) * height * 0.16;
+      const length = Math.hypot(width - px, height - py);
+      const sheet: Point[] = [[0, 0], [width, 0], [width, height], [0, height]];
+      const hide = (element: HTMLElement | SVGElement | null) => {
+        if (element) element.style.display = 'none';
+      };
+      const show = (element: HTMLElement | SVGElement) => {
+        element.style.display = '';
+      };
+
+      if (length < 1) {
+        page.style.clipPath = 'none';
+        hide(flap);
+        hide(cast);
+        bandRefs.current.forEach(hide);
+      } else {
+        const mx = (width + px) / 2;
+        const my = (height + py) / 2;
+        const nx = (width - px) / length;
+        const ny = (height - py) / length;
+        const distance = (x: number, y: number) => (x - mx) * nx + (y - my) * ny;
+
+        // jari-jari gulungan, dibatasi agar kertas tetap menempel di jilidan
+        const spine = Math.max(distance(0, 0), distance(0, height));
+        const radius = Math.max(
+          0.01,
+          Math.min(width * 0.13 * Math.sin(Math.PI * t), (length * 0.9) / Math.PI, (-spine * 2) / Math.PI),
+        );
+        const around = Math.PI * radius;
+        const crease = -around / 2; // jarak awal gulungan dari garis tengah lipatan
+        // memotong lembar di antara dua jarak dari garis lipatan
+        const slice = (a: number, b: number) =>
+          cutPolygon(cutPolygon(sheet, mx + nx * a, my + ny * a, nx, ny, 1), mx + nx * b, my + ny * b, nx, ny, -1);
+
+        // pemetaan affine: titik berjarak d dipindah ke jarak (base + rate * d)
+        const place = (element: HTMLElement, polygon: Point[], base: number, rate: number, isBack: boolean) => {
+          const move = (x: number, y: number): Point => {
+            const qx = isBack ? width - x : x;
+            const d = distance(qx, y);
+            const shift = base + rate * d - d;
+            return [qx + shift * nx, y + shift * ny];
+          };
+          const origin = move(0, 0);
+          const alongX = move(1, 0);
+          const alongY = move(0, 1);
+          show(element);
+          element.style.transform = `matrix(${alongX[0] - origin[0]}, ${alongX[1] - origin[1]}, ${alongY[0] - origin[0]}, ${alongY[1] - origin[1]}, ${origin[0]}, ${origin[1]})`;
+          element.style.clipPath = clipPath(isBack ? polygon.map(([x, y]) => [width - x, y]) : polygon);
+        };
+
+        page.style.clipPath = clipPath(slice(-1e5, crease));
+
+        bandRefs.current.forEach((band, i) => {
+          if (!band) return;
+          const a = (around * i) / bands;
+          const b = (around * (i + 1)) / bands;
+          const isBack = i >= bands / 2;
+          const from3d = radius * Math.sin(a / radius);
+          const rate = (radius * Math.sin(b / radius) - from3d) / (b - a);
+          const safe = Math.abs(rate) < 0.04 ? (rate < 0 ? -0.04 : 0.04) : rate;
+          place(band, slice(crease + a - 0.7, crease + b + 0.7), crease + from3d - safe * (crease + a), safe, isBack);
+          // terang di puncak gulungan, gelap saat permukaannya miring
+          const angle = (a + b) / 2 / radius;
+          const shade = band.lastElementChild as HTMLElement;
+          const glow = isBack ? Math.max(0, -Math.cos(angle + 0.5)) : 0;
+          shade.style.background = glow > 0.75 ? '#fff' : '#3c280a';
+          shade.style.opacity = String(glow > 0.75 ? (glow - 0.75) * 1.2 : Math.sin(angle) * 0.22);
+        });
+
+        // bagian belakang yang sudah rata (pantulan terhadap garis lipatan)
+        place(flap, slice(crease + around - 0.7, 1e5), 0, -1, true);
+
+        gradientTo(underRef.current, mx + nx * crease, my + ny * crease, nx, ny, around + 40);
+        show(cast);
+        cast.style.clipPath = clipPath(slice(crease, 1e5));
+        cast.style.opacity = String(Math.min(1, Math.sin(Math.PI * t) * 1.6));
+      }
+
+      if (raw < 1) frame = requestAnimationFrame(draw);
+      else done.current?.();
+    };
+
+    const gradientTo = (element: SVGLinearGradientElement | null, x: number, y: number, dx: number, dy: number, length: number) => {
+      element?.setAttribute('x1', String(x));
+      element?.setAttribute('y1', String(y));
+      element?.setAttribute('x2', String(x + dx * length));
+      element?.setAttribute('y2', String(y + dy * length));
+    };
+
+    draw(start);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const hidden = { transformOrigin: '0 0', display: 'none' } as const;
+
+  return (
+    <div ref={rootRef} aria-hidden="true" className={`pointer-events-none ${className}`}>
+      {/* bayangan lipatan pada halaman di bawahnya */}
+      <svg ref={castRef} className="absolute inset-0 h-full w-full">
+        <defs>
+          <linearGradient ref={underRef} id={`${id}-under`} gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#2a1a05" stopOpacity="0.42" />
+            <stop offset="1" stopColor="#2a1a05" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#${id}-under)`} />
+      </svg>
+      {/* bagian halaman yang masih rata */}
+      <div ref={frontRef} className="absolute inset-0">
+        {front}
+      </div>
+      {/* gulungan kertas dan sisi belakangnya */}
+      <div className="absolute inset-0" style={{ filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.3))' }}>
+        {Array.from({ length: bands }, (_, i) => (
+          <div
+            key={i}
+            ref={(element) => {
+              bandRefs.current[i] = element;
+            }}
+            className="absolute inset-0"
+            style={hidden}
+          >
+            {i >= bands / 2 ? back : front}
+            <div className="absolute inset-0" style={{ opacity: 0 }} />
+          </div>
+        ))}
+        <div ref={backRef} className="absolute inset-0" style={hidden}>
+          {back}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Layar lebar menampilkan dua halaman, HP satu halaman
+function useWideScreen() {
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 768px)');
+    const update = () => setWide(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return wide;
+}
+
+// Logo di dalam buku: menyatu dengan kertas, tanpa kotak putih
+function BookLogo({ edu, index }: { edu: EducationData; index: number }) {
+  const [failed, setFailed] = useState(false);
+  if (!edu.logo || failed) return <SchoolLogo name={edu.school} index={index} />;
+
+  return (
+    <img
+      src={edu.logo}
+      alt={`Logo ${edu.school}`}
+      onError={() => setFailed(true)}
+      // mix-blend-multiply: warna putih bawaan gambar ikut melebur dengan kertas
+      className="h-28 w-28 object-contain mix-blend-multiply sm:h-32 sm:w-32"
+    />
+  );
+}
+
+// Menyusun isi buku menjadi halaman-halaman
+function useBookPages(edu: EducationData, story: SchoolStory, index: number, goTo: (page: number) => void) {
+  const { t } = useLanguage();
+  const pages: React.ReactNode[] = [];
+  const chapterPages: React.ReactNode[] = [];
+  const contents: { title: string; icon: LucideIcon; page: number }[] = [];
+
+  // bab cerita: paling banyak dua bagian per halaman agar rapi dan lega
+  story.chapters.forEach((chapter, n) => {
+    const ChapterIcon = chapter.icon;
+    const groups: number[][] = [[]];
+    let size = 0;
+    chapter.paragraphs.forEach((paragraph, i) => {
+      const length = t(...paragraph).length;
+      const group = groups[groups.length - 1];
+      if (group.length > 0 && (group.length === 2 || size + length > 400)) {
+        groups.push([]);
+        size = 0;
+      }
+      groups[groups.length - 1].push(i);
+      size += length;
+    });
+
+    // +2 karena halaman judul dan daftar isi ada di depan
+    contents.push({ title: t(...chapter.title), icon: chapter.icon, page: chapterPages.length + 2 });
+
+    groups.forEach((group, part) => {
+      chapterPages.push(
+        <div className="flex min-h-full flex-col">
+          {/* kepala halaman */}
+          <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#cdb67c] pb-2 text-[10px] uppercase tracking-[0.2em] text-[#8a7a56]">
+            <span className="truncate">{edu.school}</span>
+            <span className="shrink-0">
+              {t('Bab', 'Chapter')} {n + 1}
+            </span>
+          </div>
+
+          {/* judul bab */}
+          <div className="mb-5 flex items-center gap-3">
+            <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#cdb67c] bg-[#1e2a6b] text-[#f0d488] shadow-md">
+              <ChapterIcon size={20} strokeWidth={1.8} />
+            </span>
+            <div className="min-w-0">
+              <h4 style={{ fontFamily: TITLE_FONT }} className="text-base font-extrabold leading-snug sm:text-lg">{t(...chapter.title)}</h4>
+              {part > 0 && <p className="text-xs italic text-[#8a7a56]">{t('lanjutan', 'continued')}</p>}
+            </div>
+          </div>
+
+          {/* isi: subjudul + paragraf */}
+          <div className="flex flex-1 flex-col justify-center gap-6 md:gap-8">
+            {group.map((i) => (
+              <section key={chapter.paragraphs[i][0]}>
+                <h5 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase md:text-[13px] tracking-wider text-primary">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rotate-45 bg-[#b79b5a]" />
+                  {chapter.points[i] && t(...chapter.points[i])}
+                </h5>
+                <p
+                  lang={t('id', 'en')}
+                  className="border-l-2 border-[#e0cf9f] pl-3.5 text-left text-sm leading-7 md:text-base md:leading-8"
+                >
+                  {t(...chapter.paragraphs[i])}
+                </p>
+              </section>
+            ))}
+          </div>
+        </div>
+      );
+    });
+  });
+
+  // halaman judul
+  pages.push(
+    <div className="flex min-h-full flex-col items-center justify-center text-center">
+      <BookLogo edu={edu} index={index} />
+      <p className="mb-2 mt-5 text-sm italic text-[#8a7a56]">{edu.year || '-'}</p>
+      <h3 style={{ fontFamily: TITLE_FONT }} className="break-words text-xl font-extrabold leading-snug sm:text-2xl">{edu.school}</h3>
+      {edu.major && <p className="mt-1 font-bold text-primary">{edu.major}</p>}
+      <span aria-hidden="true" className="my-5 h-px w-24 bg-[#b79b5a]" />
+      <p className="text-lg italic">{t(...story.headline)}</p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        {story.highlights.map((highlight) => (
+          <span key={highlight[0]} className="rounded-full border border-[#b79b5a] px-3 py-1 text-xs font-bold text-[#6b5520]">
+            {t(...highlight)}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+
+  // daftar isi: klik judul untuk melompat ke bab
+  pages.push(
+    <div className="flex min-h-full flex-col">
+      <h4 style={{ fontFamily: TITLE_FONT }} className="text-center text-lg font-extrabold uppercase tracking-[0.25em]">{t('Daftar Isi', 'Contents')}</h4>
+      <span aria-hidden="true" className="mx-auto mb-6 mt-3 block h-px w-24 bg-[#b79b5a]" />
+      <ol className="flex flex-1 flex-col justify-center gap-2 md:gap-5">
+        {contents.map((entry, n) => (
+          <li key={entry.title}>
+            <button
+              type="button"
+              onClick={() => goTo(entry.page)}
+              className="flex w-full items-center gap-1.5 rounded-md py-2 text-left text-sm transition-colors hover:bg-[#b79b5a]/15"
+            >
+              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1e2a6b] text-[#f0d488]">
+                <entry.icon size={14} />
+              </span>
+              <span className="min-w-0 font-bold">{entry.title}</span>
+              <span aria-hidden="true" className="mb-1 min-w-1 flex-1 border-b border-dotted border-[#b79b5a]" />
+              <span className="shrink-0 italic text-[#8a7a56]">{entry.page + 1}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+
+  pages.push(...chapterPages);
+
+  // foto kenangan (jika ada)
+  for (let i = 0; i < story.photos.length; i += 2) {
+    pages.push(
+      <div className="flex min-h-full flex-col items-center justify-center gap-5">
+        {story.photos.slice(i, i + 2).map((photo, n) => (
+          <div key={photo} className={`w-4/5 bg-white p-2 pb-6 shadow-xl ${n ? 'rotate-3' : '-rotate-3'}`}>
+            <img src={photo} alt={`${t('Kenangan di', 'Memory at')} ${edu.school}`} className="aspect-[4/3] w-full object-cover" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // halaman penutup
+  pages.push(
+    <div className="flex min-h-full flex-col items-center justify-center text-center">
+      <p className="mb-4 text-xs uppercase tracking-[0.25em] text-[#8a7a56]">
+        {t('Pelajaran berharga', 'Lesson learned')}
+      </p>
+      {story.lesson[0] && <p className="text-xl italic leading-relaxed sm:text-2xl">“{t(...story.lesson)}”</p>}
+      <span aria-hidden="true" className="my-6 h-px w-24 bg-[#b79b5a]" />
+      {edu.achievements && <p className="text-sm font-bold text-[#6b5520]">{edu.achievements}</p>}
+    </div>
+  );
+
+  return pages;
+}
+
+const COVER_DELAY = 2; // lama sampul dipamerkan sebelum terbuka (detik)
+
+// Memecah nama sekolah menjadi beberapa baris untuk sampul
+function splitLines(text: string, max = 17) {
+  const lines: string[] = [];
+  text.split(' ').forEach((word) => {
+    const last = lines[lines.length - 1];
+    if (last && `${last} ${word}`.length <= max) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  });
+  return lines;
+}
+
+// Menghapus latar putih pada gambar logo (hanya putih yang tersambung ke tepi gambar),
+// supaya logo menyatu dengan sampul kulit tanpa kotak putih
+function useCutout(src?: string) {
+  const [result, setResult] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!src) return;
+    let active = true;
+    const image = new Image();
+
+    image.onload = () => {
+      if (!active) return;
+      try {
+        const scale = Math.min(1, 400 / Math.max(image.width, image.height));
+        const canvas = document.createElement('canvas');
+        const width = (canvas.width = Math.max(1, Math.round(image.width * scale)));
+        const height = (canvas.height = Math.max(1, Math.round(image.height * scale)));
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(image, 0, 0, width, height);
+        const picture = ctx.getImageData(0, 0, width, height);
+        const data = picture.data;
+        const seen = new Uint8Array(width * height);
+        const queue: number[] = [];
+        for (let x = 0; x < width; x++) queue.push(x, (height - 1) * width + x);
+        for (let y = 0; y < height; y++) queue.push(y * width, y * width + width - 1);
+
+        while (queue.length) {
+          const i = queue.pop()!;
+          if (seen[i]) continue;
+          seen[i] = 1;
+          const o = i * 4;
+          const white = data[o + 3] < 20 || (data[o] > 232 && data[o + 1] > 232 && data[o + 2] > 232);
+          if (!white) continue;
+          data[o + 3] = 0;
+          const x = i % width;
+          if (x > 0) queue.push(i - 1);
+          if (x < width - 1) queue.push(i + 1);
+          if (i >= width) queue.push(i - width);
+          if (i < width * (height - 1)) queue.push(i + width);
+        }
+
+        ctx.putImageData(picture, 0, 0);
+        setResult(canvas.toDataURL());
+      } catch {
+        setResult(src); // gambar dari situs lain: pakai apa adanya
+      }
+    };
+    image.src = src;
+
+    return () => {
+      active = false;
+    };
+  }, [src]);
+
+  return result;
+}
+
+// Sampul kulit berhias emas (digambar dengan SVG)
+function BookCover({ school, year, label, logo }: { school: string; year?: string; label: string; logo?: string }) {
+  const emblem = useCutout(logo);
+  const id = useId().replace(/:/g, '');
+  const gold = `url(#${id}-gold)`;
+  const lines = splitLines(school.toUpperCase(), 16);
+
+  return (
+    <div className="relative h-full w-full overflow-hidden rounded-r-xl shadow-2xl" style={{ backgroundImage: LEATHER }}>
+      <svg viewBox="0 0 400 580" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full" style={{ width: '100%', height: '100%' }}>
+        <defs>
+          <linearGradient id={`${id}-gold`} x1="0" y1="0" x2="400" y2="580" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#8a6416" />
+            <stop offset="0.22" stopColor="#f9e29a" />
+            <stop offset="0.4" stopColor="#c99a2e" />
+            <stop offset="0.55" stopColor="#fff4c4" />
+            <stop offset="0.72" stopColor="#b8871f" />
+            <stop offset="0.88" stopColor="#f3d67e" />
+            <stop offset="1" stopColor="#8a6416" />
+          </linearGradient>
+        </defs>
+
+        {/* bingkai ganda */}
+        <g fill="none" stroke={gold}>
+          <rect x="24" y="24" width="352" height="532" rx="6" strokeWidth="3" />
+          <rect x="36" y="36" width="328" height="508" rx="3" strokeWidth="1" />
+          <rect x="42" y="42" width="316" height="496" strokeWidth="1" strokeDasharray="1 7" strokeLinecap="round" />
+        </g>
+
+        {/* ukiran di keempat sudut */}
+        {['translate(36 36)', 'translate(364 36) scale(-1 1)', 'translate(36 544) scale(1 -1)', 'translate(364 544) scale(-1 -1)'].map((place) => (
+          <g key={place} transform={place} fill="none" stroke={gold} strokeWidth="1.8" strokeLinecap="round">
+            <path d="M0 66 C6 34 34 6 66 0" />
+            <path d="M8 52 C30 50 50 30 52 8" />
+            <path d="M14 40 c10 2 20 -4 18 -12 c-2 -7 -12 -4 -9 1" />
+            <path d="M40 14 c2 10 -4 20 -12 18" />
+            <circle cx="14" cy="14" r="5" fill={gold} />
+          </g>
+        ))}
+
+        {/* medali: lingkaran, sinar, dan daun salam */}
+        <g transform="translate(200 185)" fill="none" stroke={gold}>
+          {Array.from({ length: 48 }, (_, i) => (
+            <line key={i} x1="0" y1="-64" x2="0" y2={i % 2 ? -70 : -76} strokeWidth="1.2" transform={`rotate(${i * 7.5})`} />
+          ))}
+          <circle r="58" strokeWidth="3" />
+          <circle r="50" strokeWidth="1" />
+          {[-1, 1].map((side) => (
+            <g key={side} transform={`scale(${side} 1)`}>
+              <path d="M10 94 C70 90 104 46 94 -16" strokeWidth="2" />
+              {[
+                [26, 91, -8], [46, 83, -24], [65, 70, -40], [80, 53, -55], [90, 33, -70], [95, 11, -84], [95, -10, -96],
+              ].map(([x, y, angle]) => (
+                <g key={x + y} transform={`translate(${x} ${y}) rotate(${angle})`} fill={gold} stroke="none">
+                  <path d="M0 0 q9 -14 22 -8 q-9 11 -22 8z" />
+                  <path d="M0 0 q14 4 20 16 q-15 1 -20 -16z" />
+                </g>
+              ))}
+            </g>
+          ))}
+          {/* logo sekolah; ikon topi wisuda dipakai jika logo tidak ada */}
+          {emblem ? (
+            <image
+              href={emblem}
+              x="-42"
+              y="-42"
+              width="84"
+              height="84"
+              preserveAspectRatio="xMidYMid meet"
+              style={{ filter: 'drop-shadow(0 0 3px rgba(255,240,200,0.85)) drop-shadow(0 3px 4px rgba(0,0,0,0.6))' }}
+            />
+          ) : (
+            !logo && <GraduationCap x={-34} y={-34} width={68} height={68} stroke={gold} strokeWidth={1.4} />
+          )}
+        </g>
+
+        {/* tulisan */}
+        <g textAnchor="middle" fill={gold} style={{ fontFamily: TITLE_FONT }}>
+          <text x="200" y="326" fontSize="15" letterSpacing="6">{label.toUpperCase()}</text>
+          {lines.map((line, i) => (
+            <text key={line} x="200" y={376 + i * 34} fontSize="24" fontWeight="800" letterSpacing="1">
+              {line}
+            </text>
+          ))}
+          <text x="200" y="510" fontSize="14" letterSpacing="3">{year}</text>
+        </g>
+        <g stroke={gold} strokeWidth="1.2" fill={gold}>
+          <path d="M110 340 H185 M215 340 H290" />
+          <path d="M200 334 l6 6 l-6 6 l-6 -6z" />
+        </g>
+      </svg>
+
+      {/* punggung buku dengan tulang jilidan */}
+      <div aria-hidden="true" className="absolute inset-y-0 left-0" style={{ width: 16, background: 'linear-gradient(90deg, rgba(0,0,0,0.6), rgba(255,255,255,0.14) 55%, rgba(0,0,0,0.45))' }} />
+      {[14, 30, 70, 86].map((top) => (
+        <span key={top} aria-hidden="true" className="absolute left-0" style={{ top: `${top}%`, width: 16, height: 7, background: 'linear-gradient(#f3d67e, #8a6416)' }} />
+      ))}
+
+      {/* kilau emas yang menyapu sampul */}
+      <motion.div
+        aria-hidden="true"
+        initial={{ x: '-130%' }}
+        animate={{ x: '130%' }}
+        transition={{ duration: 1.3, delay: 0.7, ease: 'easeInOut' }}
+        className="pointer-events-none absolute inset-0"
+        style={{ background: 'linear-gradient(112deg, transparent 35%, rgba(255,236,170,0.4) 50%, transparent 65%)' }}
+      />
+    </div>
+  );
+}
+
+// ---------- Animasi menutup buku ----------
+const BOOK_SOUND = true; // ubah ke false jika tidak ingin ada suara buku
+const SLAM_AT = 1.35; // detik saat sampul menghantam halaman
+const CLOSE_END = 3.35; // detik saat buku sudah pergi dari layar
+const FALL_AT = 0.4; // detik saat sampul mulai terangkat
+const DEPTH = 26; // tebal buku tertutup (px), dipakai sama sejak sampul jatuh
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+const smooth = (value: number) => value * value * (3 - 2 * value);
+
+// Lembar yang dibalik mundur saat buku ditutup: jeda dan kecepatannya tidak seragam
+const LEAVES = [
+  { delay: 0, duration: 0.6 },
+  { delay: 0.08, duration: 0.55 },
+  { delay: 0.18, duration: 0.53 },
+];
+
+// Suara kertas berdesir lalu "buk" saat buku tertutup
+function playBookSound() {
+  if (!window.AudioContext) return undefined;
+  const audio = new AudioContext();
+  void audio.resume();
+  const now = audio.currentTime;
+
+  const noise = (time: number, length: number, volume: number, frequency: number) => {
+    const buffer = audio.createBuffer(1, Math.floor(audio.sampleRate * length), audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / data.length) * Math.PI);
+    }
+    const source = audio.createBufferSource();
+    const filter = audio.createBiquadFilter();
+    const gain = audio.createGain();
+    source.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.value = frequency;
+    gain.gain.value = volume;
+    source.connect(filter).connect(gain).connect(audio.destination);
+    source.start(now + time);
+  };
+
+  [0, 0.11, 0.22, 0.34].forEach((time) => noise(time, 0.22, 0.12, 5000)); // desir halaman
+
+  const thump = audio.createOscillator();
+  const gain = audio.createGain();
+  thump.frequency.setValueAtTime(120, now + SLAM_AT);
+  thump.frequency.exponentialRampToValueAtTime(40, now + SLAM_AT + 0.3);
+  gain.gain.setValueAtTime(0.7, now + SLAM_AT);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + SLAM_AT + 0.4);
+  thump.connect(gain).connect(audio.destination);
+  thump.start(now + SLAM_AT);
+  thump.stop(now + SLAM_AT + 0.4);
+  noise(SLAM_AT, 0.16, 0.5, 900);
+
+  return audio;
+}
+
+function ClosingBook({
+  wide,
+  cover,
+  inside,
+  leaves,
+  onSlam,
+  onDone,
+}: {
+  wide: boolean;
+  cover: React.ReactNode;
+  inside: React.ReactNode; // halaman di balik sampul
+  leaves: { front: React.ReactNode; back: React.ReactNode }[]; // lembar yang ikut tersibak
+  onSlam: () => void;
+  onDone: () => void;
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const coverRef = useRef<HTMLDivElement>(null);
+  const coverShadeRef = useRef<HTMLDivElement>(null);
+  const castRef = useRef<HTMLDivElement>(null);
+  const leavesRef = useRef<HTMLDivElement>(null);
+  // butiran debu dibuat acak sekali saja
+  const [dust] = useState(() =>
+    Array.from({ length: 38 }, () => {
+      const edge = Math.random();
+      const along = Math.random() * 100;
+      const push = 25 + Math.random() * Math.random() * 110;
+      const drift = (Math.random() - 0.5) * 60;
+      const side = edge < 0.5 ? 'right' : edge < 0.75 ? 'top' : 'bottom';
+      return {
+        left: side === 'right' ? 100 : along,
+        top: side === 'right' ? along : side === 'top' ? 0 : 100,
+        x: side === 'right' ? push : drift,
+        y: side === 'right' ? drift * 0.6 : (side === 'top' ? -1 : 1) * push * 0.7,
+        size: 8 + Math.random() * Math.random() * 46,
+        delay: Math.random() * 0.12,
+        duration: 0.55 + Math.random() * 0.7,
+        opacity: 0.45 + Math.random() * 0.5,
+      };
+    }),
+  );
+  const boxRef = useRef<HTMLDivElement>(null);
+  const glintRef = useRef<HTMLDivElement>(null);
+  const [slammed, setSlammed] = useState(false);
+  const callbacks = useRef({ onSlam, onDone });
+  callbacks.current = { onSlam, onDone };
+
+  useEffect(() => {
+    const audio = BOOK_SOUND ? playBookSound() : undefined;
+    const start = performance.now();
+    let frame = 0;
+    let hit = false;
+    let swapped = false;
+
+    const draw = (now: number) => {
+      const time = (now - start) / 1000;
+
+      // ----- lembar lepas berada di atas sampul selama sampul masih rata -----
+      if (leavesRef.current) {
+        leavesRef.current.style.visibility = swapped ? 'hidden' : 'visible';
+        leavesRef.current.style.zIndex = time < 0.65 ? '2' : '0';
+      }
+
+      // ----- sampul: berat di awal, makin cepat, menghantam, lalu memantul -----
+      const fall = clamp01((time - FALL_AT) / (SLAM_AT - FALL_AT));
+      let angle = -180 + 180 * Math.pow(fall, 1.6);
+      const after = time - SLAM_AT;
+      if (after > 0) {
+        if (after < 0.2) angle = -11 * Math.sin((Math.PI * after) / 0.2);
+        else if (after < 0.32) angle = -3 * Math.sin((Math.PI * (after - 0.2)) / 0.12);
+        else angle = 0;
+      }
+      if (coverRef.current) coverRef.current.style.transform = `rotateY(${angle}deg)`;
+      const lift = Math.abs(Math.sin((angle * Math.PI) / 180));
+      if (coverShadeRef.current) coverShadeRef.current.style.opacity = String(lift * 0.55);
+      // bayangan sampul yang jatuh di halaman bawahnya
+      if (castRef.current) {
+        castRef.current.style.opacity = after > 0 ? '0' : String(clamp01((angle + 120) / 120) * 0.75);
+      }
+
+      // ----- guncangan saat menghantam -----
+      const shelf = rootRef.current?.parentElement;
+      if (shelf && after > 0) {
+        const force = Math.exp(-after * 11);
+        shelf.style.transform = `translateY(${11 * force * Math.cos(after * 42)}px) scale(${1 + 0.018 * force}, ${1 - 0.025 * force})`;
+      }
+      if (!hit && after >= 0) {
+        hit = true;
+        setSlammed(true);
+      }
+
+      // ----- buku tebal 3D: diperlihatkan, lalu meluncur pergi -----
+      if (after >= 0.34) {
+        if (!swapped) {
+          swapped = true;
+          callbacks.current.onSlam();
+          if (coverRef.current) coverRef.current.style.visibility = 'hidden';
+          if (boxRef.current) boxRef.current.style.visibility = 'visible';
+        }
+        const show = smooth(clamp01((after - 0.34) / 0.85));
+        const leave = clamp01((time - SLAM_AT - 1.25) / (CLOSE_END - SLAM_AT - 1.25));
+        const fly = leave * leave * leave;
+        const back = Math.sin(Math.PI * clamp01(leave / 0.45)) * 34; // ancang-ancang sebelum pergi
+        if (boxRef.current) {
+          boxRef.current.style.transform = `translate3d(0, ${-26 * show - back + fly * 1100}px, 0) rotateX(${13 * show + 25 * fly}deg) rotateY(${-31 * show - 40 * fly}deg) rotateZ(${-3 * show + 17 * fly}deg) scale(${1 - 0.06 * show - 0.3 * fly})`;
+          boxRef.current.style.opacity = String(1 - clamp01((leave - 0.65) / 0.35));
+        }
+        if (glintRef.current) {
+          glintRef.current.style.transform = `translateX(${-130 + 260 * clamp01((after - 0.55) / 0.8)}%)`;
+        }
+      }
+
+      if (time < CLOSE_END) frame = requestAnimationFrame(draw);
+      else callbacks.current.onDone();
+    };
+
+    frame = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      audio?.close();
+    };
+  }, []);
+
+  const hidden = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' } as const;
+  // tepi kertas yang terlihat di samping buku tertutup
+  const edges = (direction: string) =>
+    `linear-gradient(${direction}, #19235c 0 3px, transparent 3px calc(100% - 3px), #19235c calc(100% - 3px)), repeating-linear-gradient(${direction}, #f4ead0 0 2px, #b7a57b 2px 3px)`;
+  const half = DEPTH / 2;
+
+  return (
+    <div ref={rootRef} className="pointer-events-none absolute inset-0 z-20" style={{ perspective: 2200 }}>
+      {/* bayangan bergerak di halaman kanan */}
+      <div
+        ref={castRef}
+        className="absolute inset-y-0 right-0"
+        style={{ width: wide ? '50%' : '100%', opacity: 0, background: 'linear-gradient(to right, rgba(0,0,0,0.7), rgba(0,0,0,0.15))' }}
+      />
+
+      {/* lembar-lembar yang tersibak, lengkap dengan tulisannya */}
+      <div ref={leavesRef} className="absolute inset-0">
+        {leaves.map((leaf, i) => (
+          <FoldPage
+            key={i}
+            order={i}
+            bands={6}
+            className={`absolute inset-y-0 right-0 ${wide ? 'w-1/2' : 'w-full'}`}
+            {...LEAVES[i]}
+            // di HP lembar mulai dari setengah jalan agar tidak keluar layar
+            from={wide ? 1 : 0.55}
+            to={0}
+            front={leaf.front}
+            back={leaf.back}
+          />
+        ))}
+      </div>
+
+      {/* sampul depan beserta separuh tumpukan halaman, jatuh menutup */}
+      <div
+        ref={coverRef}
+        className="absolute inset-y-0 right-0"
+        style={{ width: wide ? '50%' : '100%', zIndex: 1, transformOrigin: 'left center', transformStyle: 'preserve-3d', transform: 'rotateY(-180deg)' }}
+      >
+        <div className="absolute inset-0" style={{ ...hidden, transform: `translateZ(${half}px)` }}>
+          {cover}
+        </div>
+        <div className="absolute inset-0" style={{ ...hidden, transform: 'rotateY(180deg)' }}>
+          {wide && <div className="absolute -inset-y-2 -left-2 right-0 rounded-l-xl" style={{ backgroundImage: LEATHER }} />}
+          <div className="relative h-full w-full">{inside}</div>
+        </div>
+        <div
+          className="absolute inset-y-0"
+          style={{ right: -half / 2, width: half, transform: `translateZ(${half / 2}px) rotateY(90deg)`, background: edges('90deg') }}
+        />
+        <div
+          className="absolute left-0 right-0"
+          style={{ top: -half / 2, height: half, transform: `translateZ(${half / 2}px) rotateX(90deg)`, background: edges('180deg') }}
+        />
+        <div
+          className="absolute left-0 right-0"
+          style={{ bottom: -half / 2, height: half, transform: `translateZ(${half / 2}px) rotateX(-90deg)`, background: edges('180deg') }}
+        />
+        <div
+          ref={coverShadeRef}
+          className="absolute inset-0 bg-black"
+          style={{ transform: `translateZ(${half + 0.5}px)`, opacity: 0, ...hidden }}
+        />
+      </div>
+
+      {/* buku tertutup berbentuk kotak 3D (tebalnya sama: DEPTH) */}
+      <div
+        ref={boxRef}
+        className="absolute inset-y-0 right-0"
+        style={{ width: wide ? '50%' : '100%', zIndex: 3, transformStyle: 'preserve-3d', visibility: 'hidden' }}
+      >
+        <div className="absolute inset-0 overflow-hidden rounded-r-xl" style={{ transform: `translateZ(${half}px)` }}>
+          {cover}
+          <div
+            ref={glintRef}
+            className="absolute inset-0"
+            style={{ transform: 'translateX(-130%)', background: 'linear-gradient(112deg, transparent 38%, rgba(255,240,190,0.6) 50%, transparent 62%)' }}
+          />
+        </div>
+        <div className="absolute inset-0 rounded-r-xl" style={{ transform: `translateZ(${-half}px)`, backgroundImage: LEATHER }} />
+        {/* sisi kanan, atas, bawah: tumpukan kertas */}
+        <div className="absolute inset-y-0" style={{ right: -half, width: DEPTH, transform: 'rotateY(90deg)', background: edges('90deg') }} />
+        <div className="absolute left-0 right-0" style={{ top: -half, height: DEPTH, transform: 'rotateX(90deg)', background: edges('180deg') }} />
+        <div className="absolute left-0 right-0" style={{ bottom: -half, height: DEPTH, transform: 'rotateX(-90deg)', background: edges('180deg') }} />
+        {/* punggung buku */}
+        <div className="absolute inset-y-0" style={{ left: -half, width: DEPTH, transform: 'rotateY(-90deg)', backgroundImage: LEATHER }} />
+      </div>
+
+      {/* debu yang tersembur dari sela halaman saat buku menghantam */}
+      {slammed && (
+        <div className="absolute inset-y-0 right-0" style={{ width: wide ? '50%' : '100%', transform: 'translateZ(40px)' }}>
+          {dust.map((grainOfDust, i) => (
+            <motion.span
+              key={i}
+              className="absolute rounded-full"
+              style={{
+                left: `${grainOfDust.left}%`,
+                top: `${grainOfDust.top}%`,
+                width: grainOfDust.size,
+                height: grainOfDust.size,
+                marginLeft: -grainOfDust.size / 2,
+                marginTop: -grainOfDust.size / 2,
+                background: 'radial-gradient(circle, rgba(226,208,170,0.75), rgba(226,208,170,0) 70%)',
+              }}
+              initial={{ x: 0, y: 0, scale: 0.3, opacity: 0 }}
+              animate={{ x: grainOfDust.x, y: grainOfDust.y, scale: 2.2, opacity: [0, grainOfDust.opacity, 0] }}
+              transition={{ duration: grainOfDust.duration, delay: grainOfDust.delay, ease: 'easeOut' }}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Buku kenangan: sampul terbuka, halaman bisa dibalik
+function Book({
+  edu,
+  index,
+  closing,
+  onClosed,
+  onClose,
+}: {
+  edu: EducationData;
+  index: number;
+  closing: boolean; // true = tombol silang sudah ditekan
+  onClosed: () => void; // dipanggil setelah animasi menutup selesai
+  onClose: () => void;
+}) {
+  const { t } = useLanguage();
+  const reduceMotion = useReducedMotion();
+  const wide = useWideScreen();
+  const story = SCHOOL_STORIES.find((s) => s.match.test(edu.school)) ?? EMPTY_STORY;
+  const [opened, setOpened] = useState(Boolean(reduceMotion)); // sampul sudah terbuka?
+  const [current, setCurrent] = useState(0);
+  const [turn, setTurn] = useState<1 | -1 | null>(null); // halaman yang sedang dibalik
+  const pages = useBookPages(edu, story, index, (target) => {
+    if (turn === null) setCurrent(target);
+  });
+  const [shut, setShut] = useState(false); // sampul sudah menutup rapat?
+
+  // ditutup saat sampul belum sempat terbuka (atau animasi dimatikan): langsung keluar
+  useEffect(() => {
+    if (!closing) return;
+    setTurn(null);
+    if (!opened || reduceMotion) onClosed();
+  }, [closing]);
+
+  const step = wide ? 2 : 1;
+  const page = current - (current % step);
+  const canNext = page + step < pages.length;
+  // jumlah lembar yang bisa dibalik mundur saat menutup (tidak pernah ada yang kembar)
+  const turnedBack = Math.min(LEAVES.length, page / step);
+  const canPrev = page > 0;
+
+  const flip = (direction: 1 | -1) => {
+    if (!opened || closing || turn !== null) return;
+    if ((direction === 1 && !canNext) || (direction === -1 && !canPrev)) return;
+    if (reduceMotion) setCurrent(page + direction * step);
+    else setTurn(direction);
+  };
+
+  const finishTurn = () => {
+    if (turn === null) return;
+    setCurrent(page + turn * step);
+    setTurn(null);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight') flip(1);
+      if (e.key === 'ArrowLeft') flip(-1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const paper = (i: number, side: 'left' | 'right') => (
+    <Paper side={side} number={i < pages.length ? i + 1 : undefined}>
+      {pages[i]}
+    </Paper>
+  );
+
+  // Halaman yang terlihat di bawah lembaran yang sedang dibalik
+  const leftIndex = turn === -1 ? page - 2 : page;
+  const rightIndex = turn === 1 ? page + 3 : page + 1;
+  const singleIndex = turn === 1 ? page + 1 : page;
+
+  const cover = (
+    <BookCover school={edu.school} year={edu.year} logo={edu.logo} label={t('Buku Kenangan', 'Memory Book')} />
+  );
+
+  const navButton =
+    'flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-accent hover:text-dark disabled:opacity-25 disabled:hover:bg-white/15 disabled:hover:text-white';
+
+  return (
+    <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-5xl flex-col items-center gap-4">
+      {/* Buku: saat tertutup digeser agar tetap di tengah, lalu bergeser ketika dibuka */}
+      <motion.div
+        initial={{ opacity: 0, y: 220, rotateX: 45, scale: 0.6, x: wide ? '-25%' : '0%' }}
+        animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1, x: closing && wide ? '-25%' : '0%' }}
+        transition={{
+          duration: 0.8,
+          ease: [0.22, 1, 0.36, 1],
+          x: { duration: closing ? 1.25 : 1.3, delay: closing ? 0 : COVER_DELAY, ease: [0.45, 0.05, 0.25, 1] },
+        }}
+        onPanEnd={(_: Event, info: { offset: { x: number } }) => {
+          if (Math.abs(info.offset.x) > 50) flip(info.offset.x < 0 ? 1 : -1);
+        }}
+        className="relative h-[min(74svh,620px)] w-full"
+        // lebar mengikuti tinggi agar tiap halaman berbanding 0,7 seperti buku asli
+        style={{ maxWidth: `calc(min(74svh, 620px) * ${wide ? 1.4 : 0.69})`, transformPerspective: 1800, touchAction: 'pan-y' }}
+      >
+        <div className="relative h-full w-full" style={{ perspective: 2200 }}>
+          {/* lapisan buku terbuka (disembunyikan setelah sampul tertutup) */}
+          <div className={`absolute inset-0 ${shut ? 'invisible' : ''}`}>
+          {/* sampul belakang + tumpukan tepi kertas */}
+          <div
+            aria-hidden="true"
+            className={`absolute -inset-y-2 -right-2 rounded-xl shadow-[0_40px_60px_-15px_rgba(0,0,0,0.8)] ${
+              (opened && !closing) || !wide ? '-left-2' : 'left-1/2'
+            }`}
+            style={{ backgroundImage: LEATHER }}
+          />
+          <div
+            aria-hidden="true"
+            className={`absolute inset-y-0 right-0 rounded-r-xl ${(opened && !closing) || !wide ? 'left-0 rounded-l-xl' : 'left-1/2'}`}
+            style={{
+              boxShadow:
+                '2px 2px 0 #efe4c6, 3px 3px 0 #b9a97f, 4px 4px 0 #efe4c6, 5px 5px 0 #b9a97f, 6px 6px 0 #efe4c6',
+            }}
+          />
+
+          {/* halaman diam */}
+          {wide ? (
+            <>
+              <div className={`absolute inset-y-0 left-0 w-1/2 ${opened && !closing ? '' : 'invisible'}`}>{paper(leftIndex, 'left')}</div>
+              <div className="absolute inset-y-0 right-0 w-1/2">{paper(rightIndex, 'right')}</div>
+            </>
+          ) : (
+            <div className="absolute inset-0">{paper(singleIndex, 'right')}</div>
+          )}
+
+          </div>
+
+          {/* animasi menutup buku */}
+          {closing && opened && (
+            <ClosingBook
+              wide={wide}
+              cover={cover}
+              // halaman di bawah lembar yang dibalik mundur, agar urutannya tetap benar
+              inside={wide ? paper(page - 2 * turnedBack, 'left') : <Paper side="left" />}
+              leaves={Array.from({ length: turnedBack }, (_, k) =>
+                wide
+                  ? { front: paper(page - 2 * k - 1, 'right'), back: paper(page - 2 * k, 'left') }
+                  : { front: paper(page - 1 - k, 'right'), back: <Paper side="left" /> },
+              )}
+              onSlam={() => setShut(true)}
+              onDone={onClosed}
+            />
+          )}
+
+          {/* lembaran yang sedang dibalik */}
+          {turn !== null && (
+            <FoldPage
+              key={`${page}-${turn}`}
+              className={`absolute inset-y-0 right-0 z-20 ${wide ? 'w-1/2' : 'w-full'}`}
+              from={turn === 1 ? 0 : 1}
+              to={turn === 1 ? 1 : 0}
+              duration={1.05}
+              front={paper(turn === 1 ? (wide ? page + 1 : page) : page - 1, 'right')}
+              back={wide ? paper(turn === 1 ? page + 2 : page, 'left') : <Paper side="left" />}
+              onDone={finishTurn}
+            />
+          )}
+
+          {/* sampul depan yang membuka */}
+          {!opened && (
+            <Sheet
+              half={wide}
+              from={0}
+              to={-180}
+              delay={COVER_DELAY}
+              front={cover}
+              back={wide ? paper(0, 'left') : <Paper side="left" />}
+              onDone={() => setOpened(true)}
+            />
+          )}
+
+        </div>
+      </motion.div>
+
+      {/* Navigasi halaman */}
+      <div className={`flex items-center gap-4 ${opened && !closing ? '' : 'invisible'}`}>
+        <button type="button" onClick={() => flip(-1)} disabled={!canPrev} aria-label={t('Halaman sebelumnya', 'Previous page')} className={navButton}>
+          <ChevronLeft size={22} />
+        </button>
+        <span className="min-w-20 text-center text-sm italic text-white/80">
+          {Math.min(page + step, pages.length)} / {pages.length}
+        </span>
+        <button type="button" onClick={() => flip(1)} disabled={!canNext} aria-label={t('Halaman berikutnya', 'Next page')} className={navButton}>
+          <ChevronRight size={22} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Latar gelap tempat buku ditampilkan
+function StoryModal({
+  items,
+  openIndex,
+  onClose,
+}: {
+  items: EducationData[];
+  openIndex: number | null;
+  onClose: () => void;
+}) {
+  const { t } = useLanguage();
+  const isOpen = openIndex !== null;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useBookFonts();
+  const [closing, setClosing] = useState(false);
+
+  // tombol silang / Esc / klik latar: tutup buku dulu, baru popup menghilang
+  const requestClose = () => setClosing(true);
+  const finishClose = () => {
+    onClose();
+    setClosing(false); // siap untuk dibuka lagi
+  };
+
+  // Kunci scroll halaman, lalu kembalikan fokus ke kartu saat ditutup
+  useEffect(() => {
+    if (!isOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialogRef.current?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      opener?.focus({ preventScroll: true });
+    };
+  }, [isOpen]);
+
+  return createPortal(
+    <AnimatePresence>
+      {openIndex !== null && items[openIndex] && (
+        <motion.div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={items[openIndex].school}
+          tabIndex={-1}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={requestClose}
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden p-4 outline-none backdrop-blur-md"
+          style={{ background: 'radial-gradient(circle at center, rgba(60,42,20,0.88), rgba(5,5,12,0.95) 75%)' }}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              requestClose();
+            }}
+            aria-label={t('Tutup', 'Close')}
+            className="absolute right-4 top-4 z-30 rounded-full bg-white/15 p-2 text-white transition-colors hover:bg-white/30"
+          >
+            <X size={22} />
+          </button>
+          <Book
+            edu={items[openIndex]}
+            index={openIndex}
+            closing={closing}
+            onClosed={finishClose}
+            onClose={requestClose}
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+}
+
 // Satu item pendidikan di timeline dengan animasi stagger & interaktif
 function EducationItem({
   edu,
   index,
+  onOpen,
 }: {
-  edu: { school: string; major?: string; achievements?: string; year?: string; logo?: string };
+  edu: EducationData;
   index: number;
+  onOpen: () => void;
 }) {
+  const { t } = useLanguage();
   const isCurrent =
     index === 0 ||
     edu.year?.toLowerCase().includes('sekarang') ||
@@ -423,8 +2076,19 @@ function EducationItem({
           viewport={{ once: true, amount: 0.2 }}
           transition={{ type: 'spring', stiffness: 80, damping: 15 }}
           whileHover={{ y: -6, scale: 1.012, transition: { duration: 0.25 } }}
+          whileTap={{ scale: 0.97 }}
+          role="button"
+          tabIndex={0}
+          aria-haspopup="dialog"
+          onClick={onOpen}
+          onKeyDown={(e: React.KeyboardEvent) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onOpen();
+            }
+          }}
           style={{ transformPerspective: 1000 }}
-          className="bg-background p-4 sm:p-8 md:p-10 rounded-[1.5rem] sm:rounded-[2rem] border border-gray-100 flex flex-col md:flex-row justify-between md:items-center gap-5 sm:gap-6 shadow-xs hover:shadow-2xl hover:shadow-primary/10 hover:border-primary/30 transition-[box-shadow,border-color] duration-300 relative overflow-hidden"
+          className="bg-background p-4 sm:p-8 md:p-10 rounded-[1.5rem] sm:rounded-[2rem] border border-gray-100 flex flex-col md:flex-row justify-between md:items-center gap-5 sm:gap-6 shadow-xs hover:shadow-2xl hover:shadow-primary/10 hover:border-primary/30 transition-[box-shadow,border-color] duration-300 relative overflow-hidden cursor-pointer outline-none focus-visible:ring-4 focus-visible:ring-primary/40"
         >
           {/* Efek glowing ambient di sudut kartu saat di-hover */}
           <div className="pointer-events-none absolute -right-20 -top-20 w-52 h-52 rounded-full bg-primary/5 blur-3xl group-hover:bg-primary/15 transition-all duration-500" />
@@ -461,6 +2125,15 @@ function EducationItem({
                   <span>{edu.achievements}</span>
                 </motion.p>
               )}
+
+              {/* Petunjuk bahwa kartu bisa diklik */}
+              <span
+                className="mt-4 flex w-fit items-center gap-1.5 text-xs font-black uppercase tracking-wider text-primary sm:text-sm"
+              >
+                <BookOpen size={15} />
+                {t('Baca ceritaku', 'Read my story')}
+                <ChevronRight size={15} />
+              </span>
             </div>
           </div>
 
@@ -494,6 +2167,9 @@ function EducationItem({
 export function Education() {
   const { language } = useLanguage();
   const config = language === 'id' ? APP_CONFIG : APP_CONFIG_EN;
+
+  // Sekolah yang ceritanya sedang dibuka (null = popup tertutup)
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   // Garis timeline terisi mengikuti scroll
   const timelineRef = useRef<HTMLDivElement>(null);
@@ -542,10 +2218,17 @@ export function Education() {
           </div>
 
           {config.education.map((edu, i) => (
-            <EducationItem key={i} edu={edu} index={i} />
+            <EducationItem key={i} edu={edu} index={i} onOpen={() => setOpenIndex(i)} />
           ))}
         </div>
       </div>
+
+      {/* Popup cerita sekolah */}
+      <StoryModal
+        items={config.education}
+        openIndex={openIndex}
+        onClose={() => setOpenIndex(null)}
+      />
     </section>
     </MotionConfig>
   );

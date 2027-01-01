@@ -1,12 +1,13 @@
 // ============================================================
 // IMPORT
 // ============================================================
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
-import { AdminPage } from './components/AdminPage';
 import { loadContent } from './loadContent';
 import './index.css';
+
+const AdminPage = lazy(() => import('./components/AdminPage').then((module) => ({ default: module.AdminPage })));
 
 // ============================================================
 // ROOT: memilih halaman berdasarkan alamat
@@ -23,7 +24,11 @@ function Root() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  return isAdmin ? <AdminPage /> : <App />;
+  return isAdmin ? (
+    <Suspense fallback={null}>
+      <AdminPage />
+    </Suspense>
+  ) : <App />;
 }
 
 // ============================================================

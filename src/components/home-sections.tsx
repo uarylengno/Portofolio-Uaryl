@@ -1,18 +1,18 @@
 // ============================================================
 // IMPORT
 // ============================================================
-import { useState, useRef, useEffect, Fragment, type MouseEvent } from 'react';
+import { lazy, Suspense, useState, useRef, useEffect, Fragment, type MouseEvent } from 'react';
 import {
   motion,
   AnimatePresence,
   MotionConfig,
-  animate,
   useInView,
   useMotionValue,
   useReducedMotion,
   useSpring,
   type Variants,
 } from 'motion/react';
+import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
   Code2,
@@ -31,9 +31,10 @@ import { APP_CONFIG } from '../appConfig';
 import { APP_CONFIG_EN } from '../appConfigEn';
 import { useLanguage } from '../contexts/LanguageContext';
 import { ImageWithFallback } from './ImageWithFallback';
-import InteractivePixelCat from './InteractivePixelCat';
-import DigitalIdCard from './DigitalIdCard';
-import BeachBackground from './BeachBackground';
+import FlyingRocket from './FlyingRocket';
+
+const InteractivePixelCat = lazy(() => import('./InteractivePixelCat'));
+const BeachBackground = lazy(() => import('./BeachBackground'));
 
 // ============================================================
 // KONSTANTA
@@ -118,26 +119,6 @@ function LetterTitle({ text, className }: { text: string; className: string }) {
   );
 }
 
-// Angka yang menghitung naik saat terlihat
-function CountUp({ value }: { value: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const isVisible = useInView(ref, { once: true });
-  const [shown, setShown] = useState(0);
-
-  useEffect(() => {
-    if (!isVisible) return;
-    const controls = animate(0, value, {
-      duration: 1.4,
-      delay: 0.3,
-      ease: 'easeOut',
-      onUpdate: (latest) => setShown(Math.round(latest)),
-    });
-    return () => controls.stop();
-  }, [isVisible, value]);
-
-  return <span ref={ref}>{shown}</span>;
-}
-
 // ============================================================
 // SECTION 1: HERO (bagian paling atas halaman)
 // ============================================================
@@ -148,7 +129,7 @@ export function Hero() {
   return (
     <section className="hero-section relative min-h-[100svh] bg-[#43baf2] overflow-hidden flex items-center pt-20">
       {/* Background Animasi Pantai Tropis */}
-      <BeachBackground />
+      <Suspense fallback={null}><BeachBackground /></Suspense>
 
       {/* Transisi menyatu mulus ke halaman/section berikutnya (About) */}
       <div
@@ -174,7 +155,7 @@ export function Hero() {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease: SMOOTH_EASE }}
-          className="relative z-20 w-full min-w-0 lg:z-auto lg:col-span-7 max-w-4xl"
+          className="relative z-20 w-full min-w-0 lg:z-auto lg:col-span-12 max-w-4xl"
         >
           {/* Judul besar: Portofolio + nama */}
           <h1 className="font-black tracking-tighter mb-6 flex flex-col items-start gap-1">
@@ -213,282 +194,8 @@ export function Hero() {
             </a>
           </div>
         </motion.div>
-        <motion.div
-          initial={{ opacity: 0, x: 30 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8, delay: 0.15, ease: SMOOTH_EASE }}
-          className="relative z-0 w-full min-w-0 lg:z-auto lg:col-span-5"
-        >
-          <DigitalIdCard />
-        </motion.div>
       </div>
     </section>
-  );
-}
-
-// ============================================================
-// LATAR PANTAI UNTUK ABOUT: GELOMBANG AIR ALAMI
-//
-// Digambar di <canvas> supaya ombaknya tidak terlihat berulang
-// seperti gambar yang digeser:
-//
-// - Tiap lapisan ombak = gabungan 3 gelombang sinus berbeda panjang
-//   dan kecepatan, ditambah "swell" (naik-turunnya tinggi ombak) yang
-//   sangat pelan. Hasilnya bentuk ombak terus berubah dan tidak pernah
-//   sama persis.
-// - 5 lapisan dari jauh (pucat, kecil, lambat) ke dekat (pekat, besar),
-//   arah geraknya bergantian, jadi ada efek kedalaman (parallax).
-// - Puncak ombak diberi garis cahaya putih yang menyala di puncak
-//   dan meredup di lembah, seperti buih tipis.
-// - Kilau air: sorotan tipis memanjang yang berkedip pelan dan ikut
-//   naik-turun mengikuti permukaan ombak.
-// - Atas & bawah memudar ke #F4F7FC, sama dengan ujung Hero dan awal
-//   Skills, jadi tidak ada garis sambungan.
-// - Animasi berhenti saat section tidak terlihat atau tab disembunyikan.
-//   "Reduce motion": satu gambar diam tanpa animasi.
-// ============================================================
-
-const TAU = Math.PI * 2;
-
-type WaveLayer = {
-  base: number; // posisi permukaan air (pecahan dari tinggi section)
-  amp: number; // tinggi ombak (px)
-  dir: 1 | -1; // arah gerak
-  scale: number; // pengali panjang gelombang (makin dekat makin panjang)
-  phase: number;
-  top: [number, number, number, number]; // warna atas (r, g, b, alpha)
-  bottom: [number, number, number, number]; // warna bawah
-};
-
-// Dari yang paling jauh (atas) ke yang paling dekat (bawah)
-const WAVE_LAYERS: WaveLayer[] = [
-  { base: 0.42, amp: 6, dir: 1, scale: 0.8, phase: 0.4, top: [198, 239, 249, 0.55], bottom: [172, 233, 246, 0.55] },
-  { base: 0.52, amp: 9, dir: -1, scale: 0.96, phase: 2.1, top: [174, 233, 246, 0.6], bottom: [142, 225, 243, 0.6] },
-  { base: 0.62, amp: 13, dir: 1, scale: 1.14, phase: 4.3, top: [142, 227, 244, 0.65], bottom: [110, 215, 238, 0.65] },
-  { base: 0.72, amp: 17, dir: -1, scale: 1.32, phase: 1.2, top: [114, 217, 238, 0.7], bottom: [80, 201, 229, 0.7] },
-  { base: 0.82, amp: 22, dir: 1, scale: 1.52, phase: 5.2, top: [86, 205, 232, 0.75], bottom: [58, 189, 223, 0.75] },
-];
-
-// Tiga gelombang sinus yang ditumpuk: panjang (px), kecepatan, bobot, fase
-const WAVE_PARTS = [
-  { wl: 560, speed: 0.32, weight: 0.58, ph: 0 },
-  { wl: 310, speed: 0.55, weight: 0.3, ph: 1.7 },
-  { wl: 173, speed: 0.9, weight: 0.12, ph: 4.1 },
-];
-
-// Tinggi ombak naik-turun sangat pelan (swell)
-const swellOf = (l: WaveLayer, t: number) => 1 + 0.22 * Math.sin(t * 0.18 + l.phase);
-
-// Bentuk ombak di posisi x pada waktu t: hasil -1 (lembah) sampai 1 (puncak negatif = naik)
-function waveS(l: WaveLayer, x: number, t: number) {
-  let s = 0;
-  for (const p of WAVE_PARTS) {
-    s += p.weight * Math.sin((TAU * x) / (p.wl * l.scale) + l.dir * p.speed * t + p.ph + l.phase);
-  }
-  return s;
-}
-
-// Angka acak yang konsisten (supaya posisi kilau tidak loncat saat render ulang)
-function seeded(seed: number) {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-type Glint = { layer: number; xf: number; off: number; phase: number; period: number; len: number };
-
-function makeGlints(count: number): Glint[] {
-  const rnd = seeded(20261103);
-  return Array.from({ length: count }, () => ({
-    layer: 1 + Math.floor(rnd() * 4), // lapisan 1..4 (bukan yang paling jauh)
-    xf: rnd(),
-    off: 6 + rnd() * 20,
-    phase: rnd() * TAU,
-    period: 2.6 + rnd() * 3.4,
-    len: 16 + rnd() * 30,
-  }));
-}
-
-function AboutBeachBackdrop() {
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    const canvas = canvasRef.current;
-    if (!wrap || !canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const STEP = 8; // jarak antar titik gelombang (px)
-
-    let w = 0;
-    let h = 0;
-    let glints: Glint[] = [];
-    let raf = 0;
-    let visible = false;
-    const t0 = performance.now();
-
-    const draw = (t: number) => {
-      if (!w || !h) return;
-      ctx.clearRect(0, 0, w, h);
-      const n = Math.ceil(w / STEP);
-
-      WAVE_LAYERS.forEach((layer) => {
-        const baseY = layer.base * h;
-        const amp = layer.amp * swellOf(layer, t);
-
-        // Garis tepi atas ombak
-        const edge = new Path2D();
-        const ss: number[] = new Array(n + 1);
-        for (let k = 0; k <= n; k++) {
-          const x = k * STEP;
-          const s = waveS(layer, x, t);
-          ss[k] = s;
-          const y = baseY + s * amp;
-          if (k === 0) edge.moveTo(x, y);
-          else edge.lineTo(x, y);
-        }
-
-        // Badan air dengan gradasi warna
-        const body = new Path2D(edge);
-        body.lineTo(n * STEP, h + 2);
-        body.lineTo(0, h + 2);
-        body.closePath();
-        const g = ctx.createLinearGradient(0, baseY - amp, 0, Math.min(h, baseY + h * 0.3));
-        g.addColorStop(0, `rgba(${layer.top[0]},${layer.top[1]},${layer.top[2]},${layer.top[3]})`);
-        g.addColorStop(1, `rgba(${layer.bottom[0]},${layer.bottom[1]},${layer.bottom[2]},${layer.bottom[3]})`);
-        ctx.fillStyle = g;
-        ctx.fill(body);
-
-        // Cahaya lembut di sepanjang permukaan
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-        ctx.lineWidth = 6;
-        ctx.stroke(edge);
-
-        // Garis buih tipis: menyala di puncak, meredup di lembah
-        ctx.lineWidth = 1.6;
-        for (let k = 0; k < n; k++) {
-          const crest = Math.max(0, -(ss[k] + ss[k + 1]) / 2);
-          if (crest < 0.2) continue;
-          const a = 0.12 + 0.6 * crest * crest;
-          const x0 = k * STEP;
-          const x1 = (k + 1) * STEP;
-          ctx.strokeStyle = `rgba(255,255,255,${a.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.moveTo(x0, baseY + ss[k] * amp);
-          ctx.lineTo(x1, baseY + ss[k + 1] * amp);
-          ctx.stroke();
-        }
-      });
-
-      // Kilau air: sorotan memanjang yang berkedip pelan, ikut naik-turun dengan ombak
-      for (const gl of glints) {
-        const layer = WAVE_LAYERS[gl.layer];
-        const x = gl.xf * w;
-        const y = layer.base * h + waveS(layer, x, t) * layer.amp * swellOf(layer, t) + gl.off;
-        const a = Math.pow(Math.max(0, Math.sin((TAU * t) / gl.period + gl.phase)), 3);
-        if (a < 0.03) continue;
-        ctx.fillStyle = `rgba(60,195,228,${(0.2 * a).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.ellipse(x, y, gl.len * 0.7, 4, 0, 0, TAU);
-        ctx.fill();
-        ctx.fillStyle = `rgba(255,255,255,${(0.9 * a).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.ellipse(x, y, gl.len / 2, 1.4, 0, 0, TAU);
-        ctx.fill();
-      }
-    };
-
-    const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
-      draw((now - t0) / 1000 + 3);
-    };
-    const start = () => {
-      if (!raf && visible && !document.hidden && !reduceMotion) raf = requestAnimationFrame(frame);
-    };
-    const stop = () => {
-      if (raf) {
-        cancelAnimationFrame(raf);
-        raf = 0;
-      }
-    };
-
-    const resize = () => {
-      const rect = wrap.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = rect.width;
-      h = rect.height;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      glints = makeGlints(w < 700 ? 14 : 28);
-      draw(3); // gambar diam (dipakai juga saat "reduce motion")
-    };
-
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(wrap);
-    const io = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) start();
-      else stop();
-    });
-    io.observe(wrap);
-    const onVisibility = () => (document.hidden ? stop() : start());
-    document.addEventListener('visibilitychange', onVisibility);
-
-    return () => {
-      stop();
-      ro.disconnect();
-      io.disconnect();
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, []);
-
-  return (
-    <div ref={wrapRef} aria-hidden="true" className="about-beach-backdrop pointer-events-none absolute inset-0 z-0 overflow-hidden">
-      {/* Dasar: #F4F7FC -> langit pantai yang sangat pucat -> #F4F7FC */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(to bottom, #F4F7FC 0%, #eef8fd 32%, #e8f7fc 50%, #F4F7FC 100%)',
-        }}
-      />
-
-      {/* Air */}
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
-
-      <div className="about-beach-night-overlay absolute inset-0" />
-
-      {/* Atas memudar ke warna halaman (menyambung dari Hero) */}
-      <div
-        className="absolute inset-x-0 top-0"
-        style={{
-          height: 'clamp(80px, 14vw, 200px)',
-          background: 'linear-gradient(to bottom, var(--color-background) 0%, transparent 100%)',
-        }}
-      />
-
-      {/* Bawah memudar ke warna halaman (menyambung ke Skills) */}
-      <div
-        className="absolute inset-x-0 bottom-0"
-        style={{
-          height: 'clamp(140px, 24vw, 340px)',
-          background:
-            'linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--color-background) 55%, transparent) 55%, var(--color-background) 100%)',
-        }}
-      />
-    </div>
   );
 }
 
@@ -507,9 +214,6 @@ export function About() {
       id="about"
       className="relative isolate overflow-hidden pt-20 md:pt-32 pb-24 md:pb-36 px-6 bg-background"
     >
-      {/* Latar pantai: melanjutkan Hero, menyatu ke Skills */}
-      <AboutBeachBackdrop />
-
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute -left-28 top-12 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
@@ -538,30 +242,6 @@ export function About() {
             animate={{ x: [0, -10, 0], y: [0, 14, 0], scale: [1, 1.06, 1] }}
             transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
           />
-          {/* Cincin putus-putus + lencana yang mengorbit foto */}
-          <motion.div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-20 m-auto aspect-square w-[88%] rounded-full border-2 border-dashed border-primary/40 lg:w-[102%] lg:-translate-x-[1%]"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
-          >
-            {[
-              { Icon: Code2, position: 'left-1/2 top-0' },
-              { Icon: PenTool, position: 'left-[93.3%] top-3/4' },
-              { Icon: Sparkles, position: 'left-[6.7%] top-3/4' },
-            ].map(({ Icon, position }, i) => (
-              <div key={i} className={`absolute -ml-6 -mt-6 h-12 w-12 ${position}`}>
-                {/* diputar balik supaya ikonnya tetap tegak */}
-                <motion.div
-                  className="flex h-full w-full items-center justify-center rounded-2xl bg-surface-white text-primary shadow-xl"
-                  animate={{ rotate: -360 }}
-                  transition={{ duration: 28, repeat: Infinity, ease: 'linear' }}
-                >
-                  <Icon size={22} />
-                </motion.div>
-              </div>
-            ))}
-          </motion.div>
 
           <motion.div
             onPointerMove={tilt.onPointerMove}
@@ -669,28 +349,6 @@ export function About() {
               )}
             </motion.p>
           </div>
-
-          {/* Ringkasan juara dengan angka yang menghitung naik */}
-          <div className="mt-8 grid grid-cols-3 gap-3 sm:gap-4">
-            {[
-              { total: 2, label: t('Juara 1', '1st Place') },
-              { total: 1, label: t('Juara 2', '2nd Place') },
-              { total: 1, label: t('Juara 3', '3rd Place') },
-            ].map((item) => (
-              <motion.div
-                key={item.label}
-                variants={{ hidden: { opacity: 0, y: 30, scale: 0.7 }, visible: { opacity: 1, y: 0, scale: 1 } }}
-                transition={{ type: 'spring', stiffness: 220, damping: 14 }}
-                whileHover={{ y: -8, rotate: -3 }}
-                className="rounded-2xl border border-primary/15 bg-surface-white/80 px-2 py-4 text-center shadow-md backdrop-blur"
-              >
-                <p className="text-3xl font-black text-primary sm:text-4xl">
-                  <CountUp value={item.total} />×
-                </p>
-                <p className="text-xs font-bold uppercase tracking-wider text-muted">{item.label}</p>
-              </motion.div>
-            ))}
-          </div>
         </motion.div>
       </div>
     </section>
@@ -756,9 +414,105 @@ function readProjectLike(projectId: string) {
   }
 }
 
+const CHIP: Variants = {
+  hidden: { opacity: 0, scale: 0, y: 16 },
+  show: { opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 320, damping: 14 } },
+};
+
+// Animasi isi pop-up: muncul bergantian
+const POPUP_LIST: Variants = { show: { transition: { delayChildren: 0.25, staggerChildren: 0.08 } } };
+const POPUP_ITEM: Variants = {
+  hidden: { opacity: 0, y: 30, filter: 'blur(8px)' },
+  show: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { type: 'spring', stiffness: 220, damping: 20 } },
+};
+
+// Detail tambahan untuk pop-up, dua bahasa: [Indonesia, Inggris]
+type Pair = [string, string];
+type Detail = { match: RegExp; hook: Pair; story: Pair; features: [string, Pair, Pair][]; perks: Pair[]; teaser: Pair; colors: [string, string]; badge?: Pair; hideRole?: boolean };
+
+const PROJECT_DETAILS: Detail[] = [
+  {
+    match: /(?=.*web)(?=.*(dapur|ndut))/i, // dicocokkan dengan judul proyek
+    colors: ['#9a3412', '#d97706'],
+    badge: ['Juara Poster', 'Poster Award Winner'],
+    hook: ['Lapar, pilih menu, pesan. Semudah itu?', 'Hungry, pick a dish, order. That easy?'],
+    story: [
+      'Dapur Kuliner Pak Ndut adalah UMKM makanan rumahan. Website ini menyatukan daftar menu, informasi usaha, dan layanan pemesanan dalam satu tempat dengan tampilan yang mudah diakses dari laptop maupun HP.',
+      'Dapur Kuliner Pak Ndut is a home-style food business. This website brings the menu, business information, and ordering together in one place, easy to use on both laptop and phone.',
+    ],
+    features: [
+      ['🛒', ['Keranjang otomatis', 'Automatic cart'], ['Pilihan menu langsung masuk ke keranjang belanja.', 'Chosen dishes go straight into the cart.']],
+      ['🧾', ['Total langsung terhitung', 'Instant total'], ['Harga dijumlahkan otomatis, tanpa hitung manual.', 'Prices are added up automatically.']],
+      ['📍', ['Lacak pesanan', 'Order tracking'], ['Status pesanan: pending, selesai, atau batal.', 'Order status: pending, completed, or cancelled.']],
+      ['🍽️', ['Kelola menu', 'Menu management'], ['Menu bisa ditambah, diubah, dan dihapus.', 'Dishes can be added, edited, and removed.']],
+    ],
+    perks: [
+      ['Tampilan simpel dan mudah digunakan', 'Simple, easy interface'],
+      ['Pesan online, proses cepat', 'Order online, fast process'],
+      ['Dashboard lengkap untuk pemilik usaha', 'Full dashboard for the owner'],
+      ['Harga dan stok real-time', 'Real-time prices and stock'],
+      ['Sistem login terproteksi', 'Protected login system'],
+    ],
+    teaser: [
+      'Penasaran seperti apa rasanya memesan di sini? Lihat sendiri di pameran websitenya.',
+      'Curious what ordering here feels like? See it for yourself at the website showcase.',
+    ],
+  },
+  {
+    match: /(?=.*(aplikasi|app))(?=.*(dapur|ndut|culinary))/i,
+    colors: ['#b91c1c', '#ea580c'],
+    badge: ['Juara 2 Java Tech Exhibition 4.0', '2nd Place, Java Tech Exhibition 4.0'],
+    hook: ['Menu favorit Pak Ndut, sekarang ada di genggaman.', "Pak Ndut's favorite dishes, now in your hand."],
+    story: [
+      'Aplikasi pemesanan makanan Dapur Kuliner Pak Ndut. Cari menu, pilih kategori, masukkan ke keranjang, lalu pantau riwayat pesananmu. Dirancang agar pemesanan terasa cepat dan mudah dipahami.',
+      'A food ordering app for Dapur Kuliner Pak Ndut. Search the menu, pick a category, add to cart, and check your order history. Designed to make ordering quick and easy to understand.',
+    ],
+    features: [
+      ['🔍', ['Cari menu', 'Menu search'], ['Pencarian menu yang cepat dan praktis.', 'Quick and practical menu search.']],
+      ['🏷️', ['Filter kategori', 'Category filter'], ['Saring makanan atau minuman dengan sekali ketuk.', 'Filter food or drinks with one tap.']],
+      ['🛒', ['Keranjang belanja', 'Shopping cart'], ['Atur pesanan sebelum dikirim.', 'Manage your order before sending it.']],
+      ['📜', ['Riwayat pesanan', 'Order history'], ['Lihat lagi transaksi sebelumnya.', 'Look back at past transactions.']],
+      ['👤', ['Profil pengguna', 'User profile'], ['Atur data akun sendiri.', 'Manage your own account data.']],
+    ],
+    perks: [
+      ['Tampilan modern dan ramah pengguna', 'Modern, user-friendly design'],
+      ['Pemesanan lebih cepat dan efisien', 'Faster, more efficient ordering'],
+      ['Bisa diakses kapan saja dan di mana saja', 'Access anytime, anywhere'],
+      ['Navigasi mudah dipahami', 'Easy to navigate'],
+    ],
+    teaser: ['Mau tahu kenapa aplikasi ini meraih juara? Lihat pamerannya.', 'Wondering why this app won an award? See the showcase.'],
+  },
+  {
+    match: /loceret/i,
+    colors: ['#1e3a8a', '#0284c7'],
+    hideRole: true, // sembunyikan label status di pop-up
+    hook: ['Guru mengajar, naik level, dan masuk leaderboard?', 'Teachers teach, level up, and hit the leaderboard?'],
+    story: [
+      'LOTUS (Loceret Satu Siap) adalah ekosistem digital SMP Negeri 1 Loceret: website sekolah untuk informasi publik, dan aplikasi untuk membantu pekerjaan guru dalam satu tempat.',
+      'LOTUS (Loceret Satu Siap) is the digital ecosystem of SMP Negeri 1 Loceret: a school website for public information, and an app that keeps teachers\u2019 work in one place.',
+    ],
+    features: [
+      ['🗂️', ['Arsip dokumen guru', 'Teacher archive'], ['Administrasi dan dokumen tersimpan rapi.', 'Administration and documents kept tidy.']],
+      ['📚', ['LMS dan penilaian', 'LMS and grading'], ['Pembelajaran, absensi, dan nilai terhubung.', 'Learning, attendance, and grades connected.']],
+      ['🏆', ['XP dan leaderboard', 'XP and leaderboard'], ['Ada rank dan badge agar guru makin aktif.', 'Ranks and badges to keep teachers active.']],
+      ['📸', ['Galeri kegiatan', 'Activity gallery'], ['Dokumentasi momen penting sekolah.', 'Documentation of school moments.']],
+      ['🌐', ['Website sekolah', 'School website'], ['Informasi sekolah dengan pengelolaan admin.', 'School information managed by admins.']],
+    ],
+    perks: [
+      ['Pekerjaan guru terpusat dan praktis', 'Teacher work in one practical place'],
+      ['Dokumen rapi dan mudah dicari', 'Tidy, searchable documents'],
+      ['Memotivasi guru agar lebih aktif', 'Motivates teachers to be more active'],
+      ['Informasi sekolah mudah diakses', 'Easy access to school information'],
+      ['Tampilan modern dan profesional', 'Modern, professional design'],
+    ],
+    teaser: ['Intip wajah digital sekolah ini sebelum orang lain.', 'Get an early look at this school\u2019s digital face.'],
+  },
+];
+
 // Satu kartu proyek
 function ProjectCard({ project, index }: { project: Project; index: number }) {
   const { t } = useLanguage();
+  const detail = PROJECT_DETAILS.find((d) => d.match.test(project.title));
   const [liked, setLiked] = useState(() => readProjectLike(project.id));
   const [loveBurst, setLoveBurst] = useState(0);
   // Setiap kartu ke-2, 5, 8, ... memakai gaya biru
@@ -777,6 +531,19 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
 
   const tilt = useTilt(7);
 
+  // Pop-up detail: tutup dengan Esc dan kunci scroll halaman saat terbuka
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  useEffect(() => {
+    if (!isDetailOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsDetailOpen(false);
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, [isDetailOpen]);
+
   const toggleLike = () => {
     const nextLiked = !liked;
     setLiked(nextLiked);
@@ -790,7 +557,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
 
   const projectContent = (
     <>
-      {/* Header: judul + ikon panah (hanya hiasan, karena seluruh kartu sudah jadi link) */}
+      {/* Header: judul + ikon panah (hanya hiasan, karena seluruh kartu bisa diklik) */}
       <div className="flex justify-between items-start mb-6 gap-4">
         {/* Kata pertama judul dipisah ke baris sendiri */}
         <h3 className="break-words text-2xl sm:text-3xl font-black tracking-tight leading-[1.1] pr-2 sm:pr-4 whitespace-pre-wrap">
@@ -878,22 +645,26 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
       onPointerMove={tilt.onPointerMove}
       onPointerLeave={tilt.onPointerLeave}
       style={tilt.style}
-      whileHover={projectLink ? { y: -12 } : undefined}
+      whileHover={{ y: -12 }}
       className={`group relative flex h-full flex-col rounded-[2.5rem] border-[3px] p-6 shadow-sm transition-shadow duration-300 hover:shadow-2xl hover:shadow-primary/25 lg:p-8 ${style.card}`}
     >
-      {projectLink ? (
-        <a
-          href={projectLink}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={project.title}
-          className="flex flex-1 flex-col"
-        >
-          {projectContent}
-        </a>
-      ) : (
-        <div className="flex flex-1 flex-col">{projectContent}</div>
-      )}
+      {/* Klik kartu: buka pop-up detail */}
+      <div
+        role="button"
+        tabIndex={0}
+        aria-haspopup="dialog"
+        aria-label={t(`Lihat detail ${project.title}`, `View ${project.title} details`)}
+        onClick={() => setIsDetailOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setIsDetailOpen(true);
+          }
+        }}
+        className="flex flex-1 cursor-pointer flex-col"
+      >
+        {projectContent}
+      </div>
 
       <div className="relative z-10 mt-4 flex justify-end">
         <motion.button
@@ -962,6 +733,219 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
         </motion.button>
       </div>
     </motion.div>
+
+      {/* ---------- Pop-up detail proyek ---------- */}
+      {createPortal(
+        <AnimatePresence>
+          {isDetailOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsDetailOpen(false)}
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            >
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label={project.title}
+                initial={{ opacity: 0, y: 140, scale: 0.6, rotateX: 40, rotate: -6 }}
+                animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0, rotate: 0 }}
+                exit={{ opacity: 0, y: 100, scale: 0.7, rotateX: -25, rotate: 4, transition: { duration: 0.25 } }}
+                transition={{ type: 'spring', stiffness: 170, damping: 18 }}
+                style={{ transformPerspective: 1200 }}
+                onClick={(e) => e.stopPropagation()}
+                className={`relative flex max-h-[90svh] w-full flex-col overflow-y-auto rounded-[2rem] bg-surface-white text-dark shadow-2xl md:flex-row md:overflow-hidden ${
+                  project.comingSoon ? 'max-w-xl' : 'max-w-[calc(min(63.6svh,50vw)+36rem)] md:h-[min(90svh,70.7vw)]'
+                }`}
+              >
+                <motion.button
+                  initial={{ scale: 0, rotate: -180 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ delay: 0.35, type: 'spring', stiffness: 260, damping: 16 }}
+                  whileHover={{ rotate: 90, scale: 1.15 }}
+                  whileTap={{ scale: 0.85 }}
+                  type="button"
+                  autoFocus
+                  onClick={() => setIsDetailOpen(false)}
+                  aria-label={t('Tutup', 'Close')}
+                  className="absolute right-4 top-4 z-10 rounded-full bg-black/60 p-2 text-white transition-colors hover:bg-black/80"
+                >
+                  <X size={20} />
+                </motion.button>
+
+                {/* Kiri: poster utuh */}
+                {!project.comingSoon && (
+                  <div className="relative aspect-[1/1.414] w-full shrink-0 overflow-hidden md:aspect-auto md:h-full md:w-[min(63.6svh,50vw)]">
+                    <motion.div
+                      className="h-full"
+                      initial={{ scale: 1.25 }}
+                      animate={{ scale: 1 }}
+                      transition={{ duration: 1.1, ease: SMOOTH_EASE }}
+                    >
+                      <ImageWithFallback
+                        src={project.image}
+                        alt={project.title}
+                        className="block h-full w-full object-cover"
+                      />
+                    </motion.div>
+                    <motion.div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 origin-left bg-primary"
+                      initial={{ scaleX: 1 }}
+                      animate={{ scaleX: 0 }}
+                      transition={{ duration: 0.7, delay: 0.2, ease: SMOOTH_EASE }}
+                    />
+                  </div>
+                )}
+
+                {/* Kanan: detail (bisa digulir), tombol selalu terlihat di bawah */}
+                <div className="flex min-w-0 flex-1 flex-col md:min-h-0">
+                  <motion.div
+                    variants={POPUP_LIST}
+                    initial="hidden"
+                    animate="show"
+                    className="flex-1 pb-6 md:overflow-y-auto"
+                  >
+                    {/* Kepala berwarna sesuai tema poster */}
+                    <div
+                      className="relative mb-6 overflow-hidden px-6 pb-7 pt-16 text-white sm:px-8"
+                      style={{ background: `linear-gradient(135deg, ${(detail?.colors ?? ['#1e1b4b', '#250BF0']).join(', ')})` }}
+                    >
+                      {[0, 1].map((n) => (
+                        <motion.span
+                          key={n}
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute rounded-full bg-white/10 ${n ? '-bottom-16 left-1/3 h-32 w-32' : '-right-10 -top-10 h-44 w-44'}`}
+                          animate={{ scale: [1, 1.25, 1] }}
+                          transition={{ duration: 5 + n * 2, repeat: Infinity, ease: 'easeInOut' }}
+                        />
+                      ))}
+                      {detail?.badge && (
+                        <motion.span variants={CHIP} className="mb-3 inline-block rounded-full bg-white px-3 py-1 text-xs font-black text-[#111111]">
+                          {t(...detail.badge)}
+                        </motion.span>
+                      )}
+                      {project.role && !detail?.hideRole && (
+                        <motion.p variants={POPUP_ITEM} className="mb-2 text-xs font-black uppercase tracking-widest text-white/80">
+                          {project.role}
+                        </motion.p>
+                      )}
+                      <motion.h3 variants={POPUP_ITEM} className="break-words text-2xl font-black tracking-tight sm:text-3xl">
+                        {project.title}
+                      </motion.h3>
+                      {detail && (
+                        <motion.p variants={POPUP_ITEM} className="mt-3 text-lg font-bold leading-snug text-white/95">
+                          {t(...detail.hook)}
+                        </motion.p>
+                      )}
+                    </div>
+
+                    <div className="px-6 sm:px-8">
+                      <motion.p variants={POPUP_ITEM} className="mb-7 text-base font-medium leading-relaxed text-dark/80">
+                        {detail ? t(...detail.story) : project.description}
+                      </motion.p>
+
+                      {detail && (
+                        <>
+                          <motion.h4 variants={POPUP_ITEM} className="mb-3 text-sm font-black uppercase tracking-widest">
+                            {t('Fitur utama', 'Main features')}
+                          </motion.h4>
+                          <div className="mb-7 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {detail.features.map(([icon, title, text], n) => (
+                              <motion.div
+                                key={title[0]}
+                                variants={POPUP_ITEM}
+                                whileHover={{ y: -4, scale: 1.03 }}
+                                className={`flex gap-3 rounded-2xl p-4 ${
+                                  n === detail.features.length - 1 && n % 2 === 0 ? 'sm:col-span-2' : ''
+                                }`}
+                                style={{ backgroundColor: `${detail.colors[1]}14`, border: `1px solid ${detail.colors[1]}33` }}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl"
+                                  style={{ backgroundColor: `${detail.colors[1]}2e` }}
+                                >
+                                  {icon}
+                                </span>
+                                <span>
+                                  <span className="block text-sm font-black">{t(...title)}</span>
+                                  <span className="mt-1 block text-xs font-medium text-muted">{t(...text)}</span>
+                                </span>
+                              </motion.div>
+                            ))}
+                          </div>
+
+                          <motion.h4 variants={POPUP_ITEM} className="mb-3 text-sm font-black uppercase tracking-widest">
+                            {t('Kenapa menarik', 'Why it stands out')}
+                          </motion.h4>
+                          <ul className="mb-7 space-y-2">
+                            {detail.perks.map((perk) => (
+                              <motion.li key={perk[0]} variants={POPUP_ITEM} className="flex gap-2 text-sm font-medium text-dark/80">
+                                <Sparkles size={16} aria-hidden="true" className="mt-0.5 shrink-0" style={{ color: detail.colors[1] }} />
+                                {t(...perk)}
+                              </motion.li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+
+                    <motion.div variants={POPUP_LIST} className="flex flex-wrap gap-2">
+                      {project.techStack.map((tech) => (
+                        <motion.span
+                          key={tech}
+                          variants={CHIP}
+                          whileHover={{ scale: 1.15, rotate: -4 }}
+                          className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary"
+                        >
+                          {tech}
+                        </motion.span>
+                      ))}
+                    </motion.div>
+                    </div>
+                  </motion.div>
+
+                  <div className="shrink-0 border-t border-primary/15 p-5 text-center sm:px-8">
+                    {projectLink ? (
+                      <>
+                        {detail && <p className="mb-3 text-sm font-bold text-dark/80">{t(...detail.teaser)}</p>}
+                        <motion.a
+                          href={projectLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          animate={{ scale: [1, 1.03, 1] }}
+                          transition={{ duration: 1.6, repeat: Infinity }}
+                          whileHover={{ scale: 1.06 }}
+                          whileTap={{ scale: 0.95 }}
+                          className="relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-primary px-6 py-4 text-sm font-bold tracking-wider text-surface-white shadow-lg shadow-primary/30"
+                        >
+                          {t('LIHAT PAMERANNYA', 'VIEW THE SHOWCASE')}
+                          <ArrowUpRight size={18} />
+                          <motion.span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-y-0 w-1/4 -skew-x-12 bg-white/30"
+                            initial={{ left: '-40%' }}
+                            animate={{ left: '130%' }}
+                            transition={{ duration: 0.9, repeat: Infinity, repeatDelay: 1.6 }}
+                          />
+                        </motion.a>
+                      </>
+                    ) : (
+                      <p className="text-sm font-bold text-muted">
+                        {project.comingSoon
+                          ? t('Proyek ini segera hadir.', 'This project is coming soon.')
+                          : t('Link belum tersedia.', 'Link not available yet.')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </motion.div>
   );
 }
@@ -973,19 +957,6 @@ export function SelectedWorks() {
   return (
     <MotionConfig reducedMotion="user">
     <section id="projects" className="relative isolate overflow-hidden py-20 md:py-32 px-6 bg-surface-white">
-      {/* Bentuk dekoratif yang bergerak pelan */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 top-10 -z-10 h-72 w-72 rounded-full border-[36px] border-primary/10"
-        animate={{ y: [0, 40, 0], scale: [1, 1.12, 1] }}
-        transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-20 bottom-24 -z-10 h-52 w-52 rounded-[3rem] bg-accent/20"
-        animate={{ rotate: 360 }}
-        transition={{ duration: 30, repeat: Infinity, ease: 'linear' }}
-      />
       <div className="max-w-7xl mx-auto">
         {/* Judul & deskripsi section */}
         <div className="mb-20 max-w-2xl">
@@ -1020,16 +991,6 @@ export function SelectedWorks() {
 
 // Bentuk data satu karya desain (diambil dari appConfig)
 type Design = { id: string; title: string; category: string; year: string; image: string };
-
-// Posisi bintang dekoratif di section Designs
-const DESIGN_STARS = [
-  { left: '8%', top: '14%', size: 22 },
-  { left: '86%', top: '10%', size: 16 },
-  { left: '14%', top: '62%', size: 14 },
-  { left: '92%', top: '48%', size: 24 },
-  { left: '74%', top: '84%', size: 18 },
-  { left: '30%', top: '90%', size: 12 },
-];
 
 export function Designs() {
   const { language, t } = useLanguage();
@@ -1087,22 +1048,11 @@ export function Designs() {
         )}
       </AnimatePresence>
 
-      {/* Bintang berkelap-kelip */}
-      {DESIGN_STARS.map((star, i) => (
-        <motion.span
-          key={i}
-          aria-hidden="true"
-          className="pointer-events-none absolute text-accent"
-          style={{ left: star.left, top: star.top }}
-          animate={{ opacity: [0.1, 0.9, 0.1], scale: [0.6, 1.2, 0.6], rotate: [0, 90, 180] }}
-          transition={{ duration: 3 + (i % 3), delay: i * 0.5, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          <Sparkles size={star.size} />
-        </motion.span>
-      ))}
       {/* Cahaya warna di latar belakang */}
       <div className="designs-glow-blue absolute -top-32 -left-32 w-96 h-96 bg-primary rounded-full blur-3xl opacity-40"></div>
       <div className="designs-glow-neon absolute -bottom-32 -right-32 w-96 h-96 bg-accent rounded-full blur-3xl opacity-20"></div>
+
+      <FlyingRocket />
 
       <div className="relative max-w-7xl mx-auto">
         {/* ---------- Judul & deskripsi ---------- */}
@@ -1488,41 +1438,6 @@ function SkillCard({ group, index }: { group: SkillGroup; index: number }) {
   );
 }
 
-const CHIP: Variants = {
-  hidden: { opacity: 0, scale: 0, y: 16 },
-  show: { opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 320, damping: 14 } },
-};
-
-// Pita skill yang berjalan terus tanpa putus
-function SkillMarquee() {
-  const reduceMotion = useReducedMotion();
-  const skills = SKILL_GROUPS.flatMap((group) =>
-    group.skills.map((name) => ({ name, logo: group.skillLogos?.[name] }))
-  );
-
-  return (
-    <div aria-hidden="true" className="relative z-10 mt-14 -rotate-2 overflow-hidden bg-primary py-4 shadow-lg">
-      <motion.div
-        className="flex w-max"
-        animate={reduceMotion ? undefined : { x: ['0%', '-50%'] }}
-        transition={{ duration: 30, repeat: Infinity, ease: 'linear' }}
-      >
-        {/* daftar ditulis dua kali supaya sambungannya mulus */}
-        {[...skills, ...skills].map((skill, i) => (
-          <span key={i} className="mr-10 flex items-center gap-3 whitespace-nowrap text-lg font-black uppercase italic text-surface-white">
-            {skill.logo ? (
-              <img src={skill.logo} alt="" className="h-8 w-8 rounded-lg bg-white object-contain p-1" />
-            ) : (
-              <Sparkles size={20} className="text-accent" />
-            )}
-            {skill.name}
-          </span>
-        ))}
-      </motion.div>
-    </div>
-  );
-}
-
 // Cahaya sore di bawah Skills. Warna SUNSET_TOP = warna awal langit kucing,
 // jadi gradasinya menyambung mulus ke area kucing.
 const SUNSET_TOP = '#ffe6c4';
@@ -1576,11 +1491,11 @@ export function Skills() {
         </div>
       </div>
 
-      <SkillMarquee />
-
       {/* Panggung Padang Rumput Kucing (langit sore oranye): Full-Bleed dari tepi ke tepi layar */}
       <div className="relative w-full mt-16 md:mt-24 z-10">
-        <InteractivePixelCat topColor={SUNSET_TOP} height={CAT_H} />
+        <Suspense fallback={null}>
+          <InteractivePixelCat topColor={SUNSET_TOP} height={CAT_H} />
+        </Suspense>
       </div>
     </section>
     </MotionConfig>
