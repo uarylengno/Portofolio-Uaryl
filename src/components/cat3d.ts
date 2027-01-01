@@ -190,10 +190,10 @@ export function createCat3D(canvas: HTMLCanvasElement) {
   root.add(cat);
   stage.add(root);
 
-  const torso = makeTube(36, 24, 0.9);
+  const torso = makeTube(44, 24, 0.84);
   furry(torso.geometry, cat, 0.75);
   const tailTube = makeTube(40, 12);
-  furry(tailTube.geometry, cat, 0.9);
+  furry(tailTube.geometry, cat, 0.6);
 
   // Kaki: satu tabung menerus dari paha sampai pergelangan, ditambah telapak
   const makeLeg = (hind: boolean, side: number) => {
@@ -215,8 +215,8 @@ export function createCat3D(canvas: HTMLCanvasElement) {
   // Kepala menghadap +x
   const head = new THREE.Group();
   cat.add(head);
-  head.scale.setScalar(0.93);
-  furry(sphere, head, 0.11).scale.set(5.6, 5.2, 5.9);
+  head.scale.setScalar(0.82); // kepala lebih kecil, mendekati proporsi kucing dewasa
+  furry(sphere, head, 0.055).scale.set(5.6, 5.2, 5.9);
   for (const s of [-1, 1]) {
     const cheek = furry(sphere, head, 0.2);
     cheek.scale.set(2.7, 2.2, 2.6);
@@ -235,9 +235,9 @@ export function createCat3D(canvas: HTMLCanvasElement) {
     head.add(ear);
     const outer = furry(new THREE.ConeGeometry(2.4, 4.8, 24), ear, 0.3);
     outer.position.y = 1.5;
-    outer.scale.x = 0.55;
+    outer.scale.x = 0.85;
     const inner = mesh(new THREE.ConeGeometry(1.45, 3.4, 20), inside, ear, false);
-    inner.position.set(0.8, 1.2, 0);
+    inner.position.set(1.25, 1.2, 0);
     inner.scale.x = 0.3;
     return ear;
   });
@@ -247,19 +247,19 @@ export function createCat3D(canvas: HTMLCanvasElement) {
   const lidGeo = new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2);
   const eyes = [-1, 1].map((s) => {
     const eye = new THREE.Group();
-    eye.position.set(5.55, 0.4, s * 2.4);
+    eye.position.set(4.65, 0.4, s * 2.35);
     eye.rotation.y = -s * 0.36;
     head.add(eye);
-    mesh(sphere, gold, eye, false).scale.set(1.25, 1.35, 1.45);
+    mesh(sphere, gold, eye, false).scale.set(0.95, 1.25, 1.35);
     const pupil = mesh(sphere, black, eye, false);
-    pupil.position.x = 1.05;
+    pupil.position.x = 0.82;
     const glint = mesh(sphere, white, eye, false);
-    glint.position.set(1.4, 0.55, -0.4);
+    glint.position.set(1.08, 0.5, -0.4);
     glint.scale.setScalar(0.24);
     const upper = mesh(lidGeo, skin, eye, false);
-    upper.scale.set(1.42, 1.52, 1.62);
+    upper.scale.set(1.08, 1.38, 1.48);
     const lower = mesh(lidGeo, skin, eye, false);
-    lower.scale.set(1.4, 1.5, 1.6);
+    lower.scale.set(1.06, 1.36, 1.46);
     return { pupil, glint, upper, lower };
   });
   const nose = mesh(sphere, solid(0x8a4a55, 0.3), head, false);
@@ -269,6 +269,8 @@ export function createCat3D(canvas: HTMLCanvasElement) {
   mouth.position.set(5.5, -2.9, 0);
   // Kumis melengkung
   const whiskers = new THREE.LineBasicMaterial({ color: 0xd9d4e4, transparent: true, opacity: 0.5 });
+  const whiskerGroup = new THREE.Group();
+  head.add(whiskerGroup);
   for (const s of [-1, 1]) {
     for (const d of [-1, -0.2, 0.6, 1.3]) {
       const curve = new THREE.QuadraticBezierCurve3(
@@ -276,7 +278,7 @@ export function createCat3D(canvas: HTMLCanvasElement) {
         new THREE.Vector3(6.4, -1.6 + d * 0.9, s * 4.8),
         new THREE.Vector3(4.6, -2.8 + d * 1.5, s * 7.8),
       );
-      head.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(14)), whiskers));
+      whiskerGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(14)), whiskers));
     }
   }
 
@@ -317,9 +319,9 @@ export function createCat3D(canvas: HTMLCanvasElement) {
     const fx = px, fy = Math.max(1.05, -py + 1.05);
     const curl = Math.max(0, Math.min(1, -py / 2.6));
     const angle = (leg.hind ? 1.95 : 1.68) + curl * (leg.hind ? 0.6 : 1.3);
-    const len = leg.hind ? 2.4 : 1.7; // pergelangan sampai telapak
+    const len = leg.hind ? 3.1 : 2.3; // pergelangan sampai telapak
     const wx = fx + Math.cos(angle) * len, wy = fy + Math.sin(angle) * len;
-    const upper = leg.hind ? 3 : 3.05; // pas dengan tinggi pinggul dan bahu
+    const upper = leg.hind ? 3.7 : 3.9; // sesuai tinggi badan yang baru
     const dist = Math.max(0.1, Math.hypot(wx - ax, wy - ay));
     const h = Math.sqrt(Math.max(0, upper * upper - (Math.min(dist, upper * 2) / 2) ** 2)) * (leg.hind ? 0.85 : -0.55);
     const jx = (ax + wx) / 2 - ((wy - ay) / dist) * h;
@@ -332,13 +334,13 @@ export function createCat3D(canvas: HTMLCanvasElement) {
     // Saat terangkat telapak menekuk; saat turun ujung jari menyentuh lebih dulu
     leg.paw.rotation.z = -curl * (leg.hind ? 0.7 : 1.4);
     const top = v(ax, ay - 9.4, az), knee = v(jx, jy - 10, z);
-    leg.muscle.position.lerpVectors(top, knee, 0.34);
+    leg.muscle.position.lerpVectors(top, knee, 0.52);
     leg.muscle.quaternion.setFromUnitVectors(UP, top.sub(knee).normalize());
-    leg.muscle.scale.set(leg.hind ? 2.5 : 1.9, leg.hind ? 3.2 : 2.9, leg.hind ? 1.6 : 1.35);
+    leg.muscle.scale.set(leg.hind ? 2.1 : 1.45, leg.hind ? 2.7 : 2.3, leg.hind ? 1.5 : 1.2);
   };
 
   // Gerak sekunder yang berpegas: bulu dan putaran kepala
-  const sway = { x: 0, y: 0, vx: 0, vy: 0, lastX: 0, lastLift: 0, lastTime: 0, headY: 0, headZ: 0, lastYaw: Math.PI, bend: 0 };
+  const sway = { x: 0, y: 0, vx: 0, vy: 0, lastX: 0, lastLift: 0, lastTime: 0, headY: 0, headZ: 0, lastYaw: Math.PI, bend: 0, land: 0, landV: 0, air: 0, rise: 0, ears: 0 };
 
   let width = 0, height = 0;
   return {
@@ -373,7 +375,24 @@ export function createCat3D(canvas: HTMLCanvasElement) {
       flow.value.set(sway.x + Math.sin(s.time * 2.3) * 0.35, sway.y - 0.3 + Math.sin(s.time * 3.1) * 0.2, 0);
 
       // Semua posisi dihitung relatif terhadap pusat putar setinggi 10 satuan
-      const hx = p[0], hy = -p[1] - 10, hr = p[2], sx = p[3], sy = -p[4] - 10, sr = p[5], kx = p[6], ky = -p[7] - 10;
+      const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+      // Kecepatan naik turun dipakai untuk regangan lompat; mendarat memicu pegas peredam
+      const rise = clamp01(Math.abs(s.lift - sway.rise) / dt / (45 * u));
+      sway.rise = s.lift;
+      if (s.lift > 2 * u) sway.air = 1;
+      else if (sway.air) {
+        sway.air = 0;
+        sway.landV += 16;
+      }
+      sway.landV += (-sway.land * 190 - sway.landV * 15) * dt;
+      sway.land += sway.landV * dt;
+      const running = clamp01((Math.abs(s.speed) - 20) / 12);
+      const gallop = Math.sin(s.walk * Math.PI * 2 * 0.55);
+      const stretch = 1 + (sway.air ? rise * 0.16 : 0) + running * gallop * 0.1;
+      // Badan hanya ditinggikan saat berdiri; berbaring dan tidur tetap menempel tanah
+      const hipRaise = 2 * clamp01((-p[1] - 5.5) / 3.5), chestRaise = 2 * clamp01((-p[4] - 5.5) / 3.5);
+      const hx = p[0] * stretch, hy = -p[1] - 10 + hipRaise - sway.land, hr = p[2], sx = p[3] * stretch, sy = -p[4] - 10 + chestRaise - sway.land * 1.15, sr = p[5];
+      const kx = p[6] * stretch + 0.9, ky = -p[7] - 10 + chestRaise + 0.7 - sway.land * 0.7;
       const br = 1 + s.breath * 1.6;
       const turnRate = Math.max(-7, Math.min(7, (s.yaw - sway.lastYaw) / dt));
       sway.lastYaw = s.yaw;
@@ -386,24 +405,32 @@ export function createCat3D(canvas: HTMLCanvasElement) {
       const blade = Math.abs(Math.cos(phase)) * 0.55 * walking;
       const midX = (hx + sx) / 2, midY = (hy + sy) / 2 - 0.35 - walking * 0.25;
       const hipPoint = v(hx, hy, roll - sway.bend * 0.5), chestPoint = v(sx, sy + blade, -roll + sway.bend * 0.7);
+      // Punggung melengkung: cembung saat duduk, cekung saat meregang, melentur saat berlari
+      const slope = (sy - hy) / Math.max(4, Math.abs(sx - hx));
+      const arch = Math.max(-1.3, Math.min(1.7, slope * 1.9)) + running * gallop * 1.6;
       torso.update(
         [
-          v(hx - hr * 0.95, hy - 0.2, roll * 1.3), v(hx - hr * 0.55, hy, roll * 1.2), hipPoint,
-          v(midX, midY, -sway.bend * 0.4), chestPoint,
-          v(sx * 0.55 + kx * 0.45, sy * 0.55 + ky * 0.45, -roll * 0.5), v(sx * 0.2 + kx * 0.8, sy * 0.2 + ky * 0.8, 0),
+          v(hx - hr * 0.92, hy + 0.1, roll * 1.3 - sway.bend * 0.6),
+          v(hx - hr * 0.5, hy + 0.35, roll * 1.2 - sway.bend * 0.55),
+          hipPoint,
+          v(hx * 0.62 + sx * 0.38, hy * 0.62 + sy * 0.38 + arch * 0.8, -sway.bend * 0.4),
+          v(midX + (sx - hx) * 0.14, midY + arch * 0.6, -sway.bend * 0.1),
+          v(sx, sy + blade * 0.5 - 0.35, chestPoint.z),
+          v(sx * 0.62 + kx * 0.38, sy * 0.62 + ky * 0.38 + 0.35, -roll * 0.5 + sway.bend * 0.8),
+          v(sx * 0.22 + kx * 0.78, sy * 0.22 + ky * 0.78, sway.bend),
         ],
-        [1.6, hr * 0.86, hr * 1.02, hr * 0.86 * br, sr * 1.03 * br, sr * 0.74, sr * 0.5],
+        [1.5, hr * 0.8, hr * 0.92, hr * 0.74, sr * 0.84 * br, sr * 0.92 * br, sr * 0.64, sr * 0.48],
       );
 
       const points: THREE.Vector3[] = [];
       const count = s.tail.length / 2;
       for (let i = 0; i < count; i += 2) {
         const t = i / (count - 1);
-        points.push(v(s.tail[i * 2], -s.tail[i * 2 + 1] - 10,
+        points.push(v(s.tail[i * 2] * stretch, -s.tail[i * 2 + 1] - 10 + (hipRaise - sway.land) * (1 - t * 0.6),
           roll * (1 - t) - Math.sin(t * 2.8 + Math.sin(s.time * 1.3)) * 2.5 * t + Math.sin(s.time * 2.1 - t * 3.6) * 3 * t * t));
       }
-      points.push(v(s.tail[count * 2 - 2], -s.tail[count * 2 - 1] - 10, points[points.length - 1].z));
-      tailTube.update(points, [1.9, 1.7, 1.55, 1.4, 1.3, 1.1, 0.15]);
+      points.push(v(s.tail[count * 2 - 2] * stretch, -s.tail[count * 2 - 1] - 10 + (hipRaise - sway.land) * 0.4, points[points.length - 1].z));
+      tailTube.update(points, [1.9, 1.5, 1.25, 1.05, 0.9, 0.65, 0.12]);
 
       legs.forEach((leg, i) => {
         const idx = [8, 10, 12, 14][i];
@@ -418,14 +445,22 @@ export function createCat3D(canvas: HTMLCanvasElement) {
       sway.headY += (-0.9 * c - s.lookX * 0.45 - turnRate * 0.11 - sway.headY) * follow;
       sway.headZ += (-s.lookY * 0.25 + Math.sin(phase * 2) * 0.04 * walking - sway.headZ) * follow;
       head.rotation.set(Math.sin(s.time * 0.7) * 0.04, sway.headY, sway.headZ, 'YZX');
-      ears[0].rotation.z = Math.sin(s.time * 1.3) * 0.05 - s.ear * 0.25;
-      ears[1].rotation.z = Math.cos(s.time * 1.1) * 0.04;
+      // Telinga rebah saat berlari atau di udara, tegak saat waspada, kadang berkedut
+      const back = Math.max(running, sway.air) * 0.75 + (s.mouth > 1.2 ? 0.45 : 0) - (s.wide > 0.5 && !sway.air ? 0.12 : 0);
+      sway.ears += (back - sway.ears) * (1 - Math.exp(-dt * 9));
+      ears[0].rotation.z = sway.ears + Math.sin(s.time * 1.3) * 0.05 - s.ear * 0.25;
+      ears[1].rotation.z = sway.ears + Math.cos(s.time * 1.1) * 0.04 + Math.max(0, Math.sin(s.time * 0.83) - 0.96) * 5;
+      ears[0].rotation.y = s.lookX * 0.18;
+      ears[1].rotation.y = s.lookX * 0.18;
+      whiskerGroup.rotation.z = sway.y * 0.05 - sway.land * 0.08 + Math.sin(s.time * 4.3) * 0.015;
+      whiskerGroup.rotation.y = Math.sin(s.time * 2.7) * 0.025 - sway.ears * 0.1;
+      whiskerGroup.scale.z = 1 + Math.min(0.12, s.mouth * 0.08) + (s.wide > 0.5 ? 0.06 : 0);
       const shut = 1 - Math.max(0, Math.min(1, s.eyes));
       eyes.forEach(({ pupil, glint, upper, lower }) => {
         // Kelopak atas turun dan kelopak bawah naik; bola mata tidak ikut gepeng
         upper.rotation.z = 1.02 - shut * 2.45;
         lower.rotation.z = Math.PI - 0.95 + shut * 1.2;
-        pupil.scale.set(0.3, 1.02, 0.24 + s.wide * 0.62);
+        pupil.scale.set(0.22, 0.95, 0.22 + s.wide * 0.58);
         glint.visible = shut < 0.5;
       });
       mouth.scale.set(0.45, Math.max(0.03, s.mouth * 0.8), 0.65);

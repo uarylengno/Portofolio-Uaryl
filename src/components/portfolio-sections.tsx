@@ -31,6 +31,7 @@ import { APP_CONFIG } from '../appConfig';
 import { APP_CONFIG_EN } from '../appConfigEn';
 import { useLanguage } from '../contexts/LanguageContext';
 import { ImageWithFallback } from './ImageWithFallback';
+import FlyingRocket from './FlyingRocket';
 
 // ============================================================
 // TIPE DATA & KONSTANTA
@@ -60,7 +61,7 @@ const INPUT_CLASS =
   'w-full bg-background border border-gray-200 rounded-xl px-4 py-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all';
 
 // Class untuk label form
-const LABEL_CLASS = 'text-sm font-bold tracking-wider text-muted uppercase';
+const LABEL_CLASS = 'block text-sm font-bold tracking-wider text-muted uppercase';
 
 // Kategori sertifikat (jika kosong, ditentukan dari ada/tidaknya peringkat)
 const getCategory = (cert: Certificate): CertificateCategory =>
@@ -253,7 +254,7 @@ const pickColor = (colors: string[]) => colors[Math.floor(Math.random() * colors
 // Konfeti: meriam kiri & kanan, ledakan tengah, lalu hujan emas
 function createPieces(width: number, height: number): Piece[] {
   const pieces: Piece[] = [];
-  const density = width < 640 ? 0.5 : 1; // layar HP lebih sedikit agar tetap lancar
+  const density = width < 640 ? 0.42 : 0.75; // layar HP lebih sedikit agar tetap lancar
 
   const add = (
     total: number,
@@ -434,6 +435,12 @@ function playCelebrationSound() {
 
 const SPRITE = 48; // ukuran gambar tekstur (piksel)
 
+// tinggi tumpukan konfeti di lantai: menggunduk di beberapa tempat, tipis di tempat lain
+const heapAt = (x: number) => {
+  const mound = Math.max(0, (Math.sin(x * 0.011) + Math.sin(x * 0.027 + 2) + Math.sin(x * 0.063 + 4) * 0.5 + 1.2) / 3.7);
+  return 4 + Math.pow(Math.random(), 1.7) * (10 + mound * mound * 95);
+};
+
 // Membuat gambar tekstur satu potong konfeti: serat kertas, atau garis kilau untuk foil emas
 function createTexture(shape: Piece['shape'], color: string, gold: boolean) {
   const sprite = document.createElement('canvas');
@@ -489,60 +496,61 @@ function createTexture(shape: Piece['shape'], color: string, gold: boolean) {
   return sprite;
 }
 
-// Tekstur gelombang kejut: tepi api bergerigi, serat cahaya, dan butiran debu
+// Tekstur gelombang kejut: kepulan debu dan percikan dengan tepi tidak beraturan
 function createShockTexture() {
   const size = 1024;
   const center = size / 2;
-  const edge = center * 0.9;
+  const edge = center * 0.78;
   const sprite = document.createElement('canvas');
   sprite.width = size;
   sprite.height = size;
   const g = sprite.getContext('2d')!;
-
-  // pijaran lembut: bagian dalam jingga, tepi putih, luar kebiruan
-  const glow = g.createRadialGradient(center, center, 0, center, center, center);
-  glow.addColorStop(0.45, 'rgba(255,140,40,0)');
-  glow.addColorStop(0.75, 'rgba(255,150,50,0.18)');
-  glow.addColorStop(0.87, 'rgba(255,225,160,0.55)');
-  glow.addColorStop(0.9, 'rgba(255,255,255,0.85)');
-  glow.addColorStop(0.93, 'rgba(150,210,255,0.3)');
-  glow.addColorStop(1, 'rgba(150,210,255,0)');
-  g.fillStyle = glow;
-  g.fillRect(0, 0, size, size);
-
   g.translate(center, center);
+  g.globalCompositeOperation = 'lighter';
   g.lineCap = 'round';
 
-  // serat memanjang ke arah luar
-  for (let i = 0; i < 1100; i++) {
+  // jari-jari tepi dibuat bergelombang acak
+  const seeds = [random(0, 6), random(0, 6), random(0, 6)];
+  const rim = (a: number) =>
+    edge + Math.sin(a * 3 + seeds[0]) * 26 + Math.sin(a * 7 + seeds[1]) * 17 + Math.sin(a * 17 + seeds[2]) * 9;
+  // sebagian sisi tebal, sebagian menipis atau terputus
+  const thickness = (a: number) => Math.max(0, 0.55 + Math.sin(a * 2 + seeds[1]) * 0.35 + Math.sin(a * 5 + seeds[2]) * 0.3);
+
+  const puff = (x: number, y: number, radius: number, color: string, alpha: number) => {
+    const glow = g.createRadialGradient(x, y, 0, x, y, radius);
+    glow.addColorStop(0, `rgba(${color},${alpha})`);
+    glow.addColorStop(1, `rgba(${color},0)`);
+    g.fillStyle = glow;
+    g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  };
+
+  // kepulan debu
+  for (let i = 0; i < 520; i++) {
     const a = random(0, Math.PI * 2);
-    const outer = edge + random(-18, 30);
-    const inner = outer - Math.pow(Math.random(), 2) * 190;
-    g.strokeStyle = `rgba(255, ${random(180, 255) | 0}, ${random(110, 230) | 0}, ${random(0.08, 0.5)})`;
-    g.lineWidth = random(0.6, 3);
+    const r = rim(a) - Math.pow(Math.random(), 1.8) * 120 + random(-14, 22);
+    puff(Math.cos(a) * r, Math.sin(a) * r, random(10, 46), i % 3 ? '255,170,80' : '255,235,200', thickness(a) * random(0.04, 0.17));
+  }
+
+  // percikan yang terlempar keluar
+  for (let i = 0; i < 700; i++) {
+    const a = random(0, Math.PI * 2);
+    const outer = rim(a) + Math.pow(Math.random(), 3) * 100;
+    const inner = outer - random(8, 110);
+    g.strokeStyle = `rgba(255, ${random(190, 250) | 0}, ${random(120, 220) | 0}, ${thickness(a) * random(0.08, 0.45)})`;
+    g.lineWidth = random(0.6, 2.6);
     g.beginPath();
     g.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
     g.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
     g.stroke();
   }
 
-  // tepi bergerigi tidak rata
-  for (let i = 0; i < 420; i++) {
+  // butiran bara
+  for (let i = 0; i < 1800; i++) {
     const a = random(0, Math.PI * 2);
-    g.strokeStyle = `rgba(255,255,255,${random(0.1, 0.55)})`;
-    g.lineWidth = random(1, 6);
-    g.beginPath();
-    g.arc(0, 0, edge + random(-14, 14), a, a + random(0.04, 0.3));
-    g.stroke();
-  }
-
-  // butiran debu dan bara
-  for (let i = 0; i < 2600; i++) {
-    const a = random(0, Math.PI * 2);
-    const r = edge + (Math.random() - 0.7) * Math.random() * 150;
+    const r = rim(a) + (Math.random() - 0.65) * Math.random() * 170;
     g.fillStyle = `rgba(255, ${random(190, 255) | 0}, ${random(120, 220) | 0}, ${random(0.15, 0.8)})`;
     g.beginPath();
-    g.arc(Math.cos(a) * r, Math.sin(a) * r, random(0.5, 2.8), 0, Math.PI * 2);
+    g.arc(Math.cos(a) * r, Math.sin(a) * r, random(0.5, 2.6), 0, Math.PI * 2);
     g.fill();
   }
 
@@ -563,7 +571,7 @@ function Confetti() {
     let ratio = 1;
 
     const resize = () => {
-      ratio = Math.min(window.devicePixelRatio || 1, 2);
+      ratio = Math.min(window.devicePixelRatio || 1, 1.25);
       width = canvas.clientWidth;
       height = canvas.clientHeight;
       canvas.width = width * ratio;
@@ -769,9 +777,10 @@ function Confetti() {
       pieces = pieces.filter((p) => {
         if (elapsed < p.delay) return true;
 
-        let floor = floors.get(p);
-        if (floor === undefined) {
-          floor = height - random(3, 34);
+        // titik mendarat baru ditentukan saat sudah dekat lantai, sesuai posisinya
+        let floor = floors.get(p) ?? height + 200;
+        if (!floors.has(p) && p.vy > 0 && p.y > height - 150) {
+          floor = height - heapAt(p.x);
           floors.set(p, floor);
         }
 
@@ -811,8 +820,8 @@ function Confetti() {
           if (p.vy > 0 && p.y >= floor) {
             landed.add(p);
             p.y = floor;
-            p.sway = 0; // rebah mendatar di lantai
-            p.flip = 1.15 + random(-0.2, 0.2);
+            p.sway = random(-0.5, 0.5); // rebah, masing-masing sedikit miring
+            p.flip = random(0.7, 1.35);
             p.bend *= 0.3;
           }
         }
@@ -921,17 +930,43 @@ function lathe(profile: number[][], segments: number) {
   );
 }
 
+// menambah titik di antara profil agar lengkungan piala halus, tidak bersegi
+function smoothProfile(points: number[][], steps = 3) {
+  const result: number[][] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(i - 1, 0)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(i + 2, points.length - 1)];
+    for (let k = 0; k < steps; k++) {
+      const u = k / steps;
+      result.push(
+        [0, 1].map(
+          (axis) =>
+            0.5 *
+            (2 * p1[axis] +
+              (p2[axis] - p0[axis]) * u +
+              (2 * p0[axis] - 5 * p1[axis] + 4 * p2[axis] - p3[axis]) * u * u +
+              (3 * p1[axis] - p0[axis] - 3 * p2[axis] + p3[axis]) * u * u * u)
+        )
+      );
+    }
+  }
+  result.push(points[points.length - 1]);
+  return result;
+}
+
 function createTrophy() {
   const faces: Face[] = [];
 
   // mangkuk, leher, dan kaki piala
   joinRings(
     lathe(
-      [
+      smoothProfile([
         [0, -48], [50, -50], [57, -56], [66, -100], [70, -101], [72, -96], [69, -90], [66, -66],
         [60, -42], [48, -20], [31, -4], [15, 5], [10, 14], [10, 26], [18, 31], [18, 36], [10, 41],
         [10, 52], [20, 62], [38, 70], [41, 76], [38, 78],
-      ].reverse(),
+      ].reverse()),
       80
     ),
     'gold',
@@ -969,135 +1004,218 @@ function createTrophy() {
   return faces;
 }
 
-// Warna emas dari gelap ke kilau putih
-const GOLD_RAMP = [
-  [58, 32, 2],
-  [138, 91, 6],
-  [214, 158, 22],
-  [255, 207, 64],
-  [255, 232, 140],
-  [255, 253, 232],
-];
+const TROPHY_VERTEX = `
+attribute vec3 position;
+attribute vec3 normal;
+attribute float marble;
+uniform float turn;
+varying vec3 vNormal;
+varying vec3 vPosition;
+varying float vMarble;
 
-function goldColor(value: number) {
-  const v = Math.min(0.999, Math.max(0, value)) * (GOLD_RAMP.length - 1);
-  const i = Math.floor(v);
-  const [r, g, b] = GOLD_RAMP[i].map((c, k) => c + (GOLD_RAMP[i + 1][k] - c) * (v - i));
-  return `rgb(${r | 0},${g | 0},${b | 0})`;
+// putar mengelilingi sumbu tegak, lalu miringkan sedikit ke arah penonton
+vec3 view(vec3 p) {
+  float x = p.x * cos(turn) + p.z * sin(turn);
+  float z = p.z * cos(turn) - p.x * sin(turn);
+  return vec3(x, p.y * 0.955336 + z * 0.29552, z * 0.955336 - p.y * 0.29552);
+}
+
+void main() {
+  vec3 p = view(position);
+  float w = (900.0 - p.z) / 900.0; // perspektif
+  vNormal = view(normal);
+  vPosition = position;
+  vMarble = marble;
+  gl_Position = vec4(p.x * 0.93 / 120.0, (4.0 * w - p.y * 0.93) / 120.0, -p.z / 400.0 * w, w);
+}
+`;
+
+const TROPHY_FRAGMENT = `
+precision mediump float;
+varying vec3 vNormal;
+varying vec3 vPosition;
+varying float vMarble;
+
+vec3 ramp(float value) {
+  float v = clamp(value, 0.0, 0.999) * 5.0;
+  vec3 a = vec3(58.0, 32.0, 2.0);
+  vec3 b = vec3(138.0, 91.0, 6.0);
+  vec3 c = vec3(214.0, 158.0, 22.0);
+  vec3 d = vec3(255.0, 207.0, 64.0);
+  vec3 e = vec3(255.0, 232.0, 140.0);
+  vec3 f = vec3(255.0, 253.0, 232.0);
+  if (v < 1.0) return mix(a, b, v) / 255.0;
+  if (v < 2.0) return mix(b, c, v - 1.0) / 255.0;
+  if (v < 3.0) return mix(c, d, v - 2.0) / 255.0;
+  if (v < 4.0) return mix(d, e, v - 3.0) / 255.0;
+  return mix(e, f, v - 4.0) / 255.0;
+}
+
+float noise(vec3 p) {
+  return sin(p.x * 0.21 + sin(p.y * 0.17) * 2.0) * sin(p.z * 0.19 + sin(p.x * 0.11) * 3.0);
+}
+
+void main() {
+  vec3 n = normalize(vNormal);
+  if (gl_FrontFacing) n = -n; // selalu menghadap penonton
+
+  if (vMarble > 0.5) {
+    float vein = smoothstep(0.9, 1.0, 1.0 - abs(noise(vPosition * 1.7))) * 0.28;
+    float light = 0.07 + n.z * 0.085 + exp(-pow(n.x + 0.45, 2.0) * 12.0) * 0.24;
+    gl_FragColor = vec4(vec3(light + vein) + vec3(0.0, 0.012, 0.04), 1.0);
+  } else {
+    // pantulan lampu studio pada logam mengkilap
+    float rx = 2.0 * n.z * n.x;
+    float ry = 2.0 * n.z * n.y;
+    float main_light = exp(-pow(rx + 0.55, 2.0) * 14.0);
+    float side_light = exp(-pow(rx - 0.75, 2.0) * 30.0);
+    gl_FragColor = vec4(ramp(0.26 + n.z * 0.2 + main_light * 0.52 + side_light * 0.36 - ry * 0.16), 1.0);
+  }
+}
+`;
+
+// Data titik untuk GPU. Arah permukaan dirata-rata di tiap titik agar piala mulus,
+// kecuali pada sudut tajam (bibir, alas) yang dibiarkan tegas
+function trophyVertices() {
+  const faces = createTrophy();
+  const keyOf = (p: Point3) => `${Math.round(p.x * 10)},${Math.round(p.y * 10)},${Math.round(p.z * 10)}`;
+  const shared = new Map<string, Face[]>();
+  faces.forEach((face) =>
+    face.points.forEach((point) => {
+      const key = keyOf(point);
+      const list = shared.get(key);
+      if (list) list.push(face);
+      else shared.set(key, [face]);
+    })
+  );
+
+  const data: number[] = [];
+  faces.forEach((face) => {
+    const normals = face.points.map((point) => {
+      const sum = { x: 0, y: 0, z: 0 };
+      shared.get(keyOf(point))!.forEach((other) => {
+        const a = face.normal;
+        const b = other.normal;
+        if (other.kind !== face.kind || a.x * b.x + a.y * b.y + a.z * b.z < 0.6) return;
+        sum.x += b.x;
+        sum.y += b.y;
+        sum.z += b.z;
+      });
+      return sum;
+    });
+    [0, 1, 2, 0, 2, 3].forEach((corner) => {
+      const p = face.points[corner];
+      const n = normals[corner];
+      data.push(p.x, p.y, p.z, n.x, n.y, n.z, face.kind === 'marble' ? 1 : 0);
+    });
+  });
+  return new Float32Array(data);
 }
 
 function Trophy3D() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [failed, setFailed] = useState(false); // perangkat tanpa WebGL
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
+    const gl = canvas?.getContext('webgl', { antialias: true, premultipliedAlpha: true });
+    if (!canvas || !gl) {
+      setFailed(true);
+      return;
+    }
 
     // resolusi dibuat tinggi agar tetap tajam saat piala membesar
     const size = 240;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2) * 1.5;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2) * 1.4;
     canvas.width = size * ratio;
     canvas.height = size * ratio;
 
-    const faces = createTrophy();
-    const tiltCos = Math.cos(0.3);
-    const tiltSin = Math.sin(0.3);
+    const program = gl.createProgram()!;
+    [
+      [gl.VERTEX_SHADER, TROPHY_VERTEX],
+      [gl.FRAGMENT_SHADER, TROPHY_FRAGMENT],
+    ].forEach(([type, source]) => {
+      const shader = gl.createShader(type as number)!;
+      gl.shaderSource(shader, source as string);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    });
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      setFailed(true);
+      return;
+    }
+    gl.useProgram(program);
+
+    const vertices = trophyVertices();
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    (
+      [
+        ['position', 3, 0],
+        ['normal', 3, 12],
+        ['marble', 1, 24],
+      ] as const
+    ).forEach(([name, length, offset]) => {
+      const location = gl.getAttribLocation(program, name);
+      gl.enableVertexAttribArray(location);
+      gl.vertexAttribPointer(location, length, gl.FLOAT, false, 28, offset);
+    });
+    const turn = gl.getUniformLocation(program, 'turn');
+    gl.enable(gl.DEPTH_TEST);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+
     const start = performance.now();
     let frame = 0;
-
     const draw = (now: number) => {
-      const time = (now - start) / 1000;
-      const turn = -0.9 + time * 1.9;
-      const cos = Math.cos(turn);
-      const sin = Math.sin(turn);
-
-      // putar mengelilingi sumbu tegak, lalu miringkan sedikit ke arah penonton
-      const view = (p: Point3) => {
-        const x = p.x * cos + p.z * sin;
-        const z = p.z * cos - p.x * sin;
-        return { x, y: p.y * tiltCos + z * tiltSin, z: z * tiltCos - p.y * tiltSin };
-      };
-
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.clearRect(0, 0, size, size);
-      ctx.lineJoin = 'round';
-
-      const visible = faces
-        .map((face) => {
-          const points = face.points.map(view);
-          const depth = (points[0].z + points[1].z + points[2].z + points[3].z) / 4;
-          return { face, points, depth };
-        })
-        .sort((a, b) => a.depth - b.depth); // yang jauh digambar dulu
-
-      for (const { face, points } of visible) {
-        let n = view(face.normal);
-        if (n.z < 0) n = { x: -n.x, y: -n.y, z: -n.z };
-
-        let color: string;
-        if (face.kind === 'gold') {
-          // pantulan lampu studio pada logam mengkilap
-          const reflectX = 2 * n.z * n.x;
-          const reflectY = 2 * n.z * n.y;
-          const mainLight = Math.exp(-((reflectX + 0.55) ** 2) * 14);
-          const sideLight = Math.exp(-((reflectX - 0.75) ** 2) * 30);
-          const value =
-            0.26 + n.z * 0.2 + mainLight * 0.52 + sideLight * 0.36 - reflectY * 0.16 +
-            (face.grain - 0.5) * 0.06; // tekstur tempaan
-          color = goldColor(value);
-        } else {
-          const vein = face.grain > 0.93 ? 90 : 0;
-          const light = 18 + n.z * 22 + Math.exp(-((n.x + 0.45) ** 2) * 12) * 60;
-          const shade = (light + vein + face.grain * 16) | 0;
-          color = `rgb(${shade},${shade + 3},${shade + 10})`;
-        }
-
-        ctx.beginPath();
-        points.forEach((p, i) => {
-          const scale = (900 / (900 - p.z)) * 0.93; // perspektif
-          const x = size / 2 + p.x * scale;
-          const y = size / 2 + p.y * scale - 4;
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        });
-        ctx.closePath();
-        ctx.fillStyle = color;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 0.6;
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      // kilau bintang yang berkedip
-      ctx.globalCompositeOperation = 'lighter';
-      [[78, 34, 0], [156, 62, 2.1], [104, 108, 4.2]].forEach(([x, y, phase]) => {
-        const r = Math.max(0, Math.sin(time * 5 + phase)) ** 3 * 14;
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.beginPath();
-        ctx.moveTo(x, y - r);
-        ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.quadraticCurveTo(x, y, x, y + r);
-        ctx.quadraticCurveTo(x, y, x - r, y);
-        ctx.quadraticCurveTo(x, y, x, y - r);
-        ctx.fill();
-      });
-      ctx.globalCompositeOperation = 'source-over';
-
+      gl.uniform1f(turn, -0.9 + ((now - start) / 1000) * 1.9);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 7);
       frame = requestAnimationFrame(draw);
     };
 
-    frame = requestAnimationFrame(draw);
+    draw(start);
     // berhenti setelah ledakan, karena pialanya sudah tidak terlihat
     const stop = window.setTimeout(() => cancelAnimationFrame(frame), (CONFETTI_DELAY + 0.3) * 1000);
 
     return () => {
       window.clearTimeout(stop);
       cancelAnimationFrame(frame);
+      gl.deleteBuffer(buffer);
+      gl.deleteProgram(program);
     };
   }, []);
 
-  return <canvas ref={canvasRef} className="h-60 w-60" />;
+  return (
+    <div className="relative h-60 w-60">
+      {/* pijaran emas di belakang piala */}
+      <div
+        className="absolute -inset-10"
+        style={{ background: 'radial-gradient(circle, rgba(255,200,40,0.45), rgba(255,200,40,0) 65%)' }}
+      />
+      {failed ? (
+        <Trophy size={170} className="absolute inset-0 m-auto text-yellow-300" />
+      ) : (
+        <canvas ref={canvasRef} className="relative h-full w-full" />
+      )}
+      {/* kilau bintang yang berkedip */}
+      {[
+        [78, 34, 0],
+        [156, 62, 0.45],
+        [104, 108, 0.9],
+      ].map(([x, y, delay]) => (
+        <motion.span
+          key={x}
+          className="absolute h-7 w-7 bg-white"
+          style={{ left: x - 14, top: y - 14, clipPath: 'polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%)' }}
+          initial={{ scale: 0 }}
+          animate={{ scale: [0, 1, 0] }}
+          transition={{ duration: 0.7, delay, repeat: Infinity, repeatDelay: 0.55 }}
+        />
+      ))}
+    </div>
+  );
 }
 
 // ---------- Efek cahaya (digambar di canvas) ----------
@@ -1118,9 +1236,9 @@ function useLightCanvas(
 
     const draw = (now: number) => {
       const time = (now - start) / 1000;
-      // resolusi setengah: cahaya memang lembut, jadi tetap bagus dan jauh lebih ringan
-      const width = Math.round(canvas.clientWidth / 2);
-      const height = Math.round(canvas.clientHeight / 2);
+      // resolusi sepertiga: cahaya memang lembut, jadi tetap bagus dan jauh lebih ringan
+      const width = Math.round(canvas.clientWidth / 3);
+      const height = Math.round(canvas.clientHeight / 3);
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -1254,7 +1372,7 @@ function LightBurst() {
 // Adegan tegang: bara emas tersedot berputar ke arah piala
 function EnergyGather() {
   const embers = useRef(
-    Array.from({ length: 220 }, () => ({
+    Array.from({ length: 160 }, () => ({
       angle: random(0, Math.PI * 2),
       distance: random(0.3, 1),
       start: random(0, 0.75),
@@ -1305,21 +1423,25 @@ function Suspense({ label }: { label: string }) {
       initial={{ opacity: 1 }}
       animate={{ opacity: 0 }}
       transition={{ delay: CONFETTI_DELAY, duration: 0.1 }}
-      className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-12"
+      className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-20"
     >
       <EnergyGather />
       <motion.div
         initial={{ scale: 0.5 }}
-        animate={{ scale: [0.5, 1, 1.1, 1.35], rotate: [0, -1, 1, -2, 2, -4, 4, -7, 7, 0] }}
+        animate={{ scale: [0.5, 0.95, 1.05, 1.22], rotate: [0, -1, 1, -2, 2, -4, 4, -7, 7, 0] }}
         transition={{ duration: CONFETTI_DELAY, ease: 'easeIn' }}
-        className="drop-shadow-[0_0_35px_rgba(255,200,40,0.65)]"
+        className="relative z-10"
       >
         <Trophy3D />
       </motion.div>
       <motion.p
-        animate={{ opacity: [0.3, 1, 0.3] }}
+        animate={{ opacity: [0.8, 1, 0.8], scale: [1, 1.04, 1] }}
         transition={{ duration: 0.45, repeat: Infinity }}
-        className="text-xl font-black tracking-widest text-white"
+        className="relative z-10 rounded-full px-10 py-3 text-center text-xl font-black tracking-widest text-amber-100 sm:text-2xl"
+        style={{
+          background: 'radial-gradient(closest-side, rgba(0,0,0,0.92) 55%, rgba(0,0,0,0))',
+          textShadow: '0 0 14px rgba(255,190,40,0.95), 0 2px 4px #000',
+        }}
       >
         {label}
       </motion.p>
@@ -1328,7 +1450,7 @@ function Suspense({ label }: { label: string }) {
 }
 
 // ---------- Tulisan juara emas 3D ----------
-const TEXT_DEPTH = 22; // ketebalan huruf (jumlah lapisan), makin besar makin tebal
+const TEXT_DEPTH = 11; // ketebalan huruf (jumlah lapisan), makin besar makin tebal
 
 // Lapisan permukaan depan: pantulan emas bergaris + serat logam
 const GOLD_FACE = [
@@ -1358,7 +1480,7 @@ function GoldText({ text }: { text: string }) {
             className="absolute inset-0 px-6 py-2"
             style={{
               color: `hsl(38, 100%, ${38 - (layer / TEXT_DEPTH) * 26}%)`,
-              transform: `translateZ(${-layer * 2}px)`,
+              transform: `translateZ(${-layer * 4}px)`,
               textShadow: layer === TEXT_DEPTH ? '0 0 40px rgba(0,0,0,0.9)' : undefined,
             }}
           >
@@ -1414,7 +1536,7 @@ function Explosion({ rank }: { rank: string }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: [0, 1, 0] }}
         transition={{ duration: 0.6, delay: CONFETTI_DELAY, times: [0, 0.1, 1] }}
-        className="absolute inset-0 bg-white"
+        className="absolute -inset-16 bg-white"
       />
 
       {/* tulisan juara menghantam layar, berputar 3D, lalu melesat pergi */}
@@ -1447,11 +1569,28 @@ function CertificateModal({
   onClose: () => void;
 }) {
   const reduceMotion = useReducedMotion();
+  const [skipped, setSkipped] = useState(false); // pengunjung menekan "Lewati"
+  const [revealed, setRevealed] = useState(false); // popup sudah muncul
   // Perayaan hanya untuk sertifikat yang punya peringkat
-  const celebrate = !reduceMotion && Boolean(cert?.rank);
+  const celebrate = !reduceMotion && !skipped && Boolean(cert?.rank);
   const { t } = useLanguage();
   // Popup baru muncul setelah tulisan juara lewat
   const reveal = celebrate ? CONFETTI_DELAY + 2.4 : 0;
+
+  // setiap kali dibuka lagi, perayaan mulai dari awal
+  useEffect(() => {
+    if (cert) {
+      setSkipped(false);
+      setRevealed(false);
+    }
+  }, [cert]);
+
+  // tombol "Lewati" disembunyikan begitu popup muncul
+  useEffect(() => {
+    if (!cert || !celebrate) return;
+    const timer = window.setTimeout(() => setRevealed(true), reveal * 1000);
+    return () => window.clearTimeout(timer);
+  }, [cert, celebrate, reveal]);
 
   // Tombol Escape menutup popup
   useEffect(() => {
@@ -1470,25 +1609,23 @@ function CertificateModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md cursor-pointer overflow-hidden"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 cursor-pointer overflow-hidden"
         >
-          {celebrate && (
-            <>
-              <Suspense label={t('DAN PEMENANGNYA...', 'AND THE WINNER IS...')} />
-              <Explosion rank={cert.rank!} />
-            </>
-          )}
+          {celebrate && <Suspense label={t('DAN PEMENANGNYA...', 'AND THE WINNER IS...')} />}
 
-          {/* Popup ikut terguncang saat ledakan */}
+          {/* Seluruh panggung terguncang tepat saat ledakan */}
           <motion.div
+            key={skipped ? 'langsung' : 'meriah'}
             animate={
               celebrate
                 ? { x: [0, -34, 28, -20, 14, -7, 0], y: [0, 22, -18, 12, -7, 3, 0] }
                 : undefined
             }
-            transition={{ duration: 0.7, delay: reveal }}
-            className="relative flex w-full max-w-4xl justify-center"
+            transition={{ duration: 0.7, delay: CONFETTI_DELAY }}
+            className="absolute inset-0 flex items-center justify-center p-4"
           >
+          {celebrate && <Explosion rank={cert.rank!} />}
+          <div className="relative flex w-full max-w-4xl justify-center">
           {/* Kotak popup: klik di dalam tidak menutup */}
           <motion.div
             role="dialog"
@@ -1552,7 +1689,21 @@ function CertificateModal({
               </p>
             </motion.div>
           </motion.div>
+          </div>
           </motion.div>
+
+          {celebrate && !revealed && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSkipped(true);
+              }}
+              className="absolute bottom-6 right-6 z-50 rounded-full border border-white/30 bg-black/60 px-5 py-2.5 text-sm font-bold text-white hover:bg-white hover:text-black transition-colors"
+            >
+              {t('Lewati', 'Skip')}
+            </button>
+          )}
 
           {/* Konfeti digambar paling depan, menutupi popup */}
           {celebrate && <Confetti />}
@@ -1604,7 +1755,7 @@ export function Certificates() {
               initial="hidden"
               whileInView="show"
               viewport={{ once: true }}
-              className="font-black text-3xl sm:text-4xl md:text-5xl lg:text-7xl tracking-tighter leading-none mb-6 flex overflow-hidden pb-2"
+              className="font-black text-4xl sm:text-5xl md:text-6xl lg:text-7xl tracking-tighter leading-none mb-6 flex overflow-hidden pb-2"
             >
               {'CERTIFICATES'.split('').map((letter, i) => (
                 <motion.span key={i} aria-hidden="true" variants={TITLE_LETTER} className="inline-block">
@@ -1735,7 +1886,7 @@ type Board = {
   ropes: string[]; // garis tali (path SVG), urut sesuai animasi
 };
 
-const PIN_OFFSET = 16; // jarak paku dari tepi atas kartu
+const PIN_OFFSET = -30; // negatif = paku berada di atas kartu, kartu tergantung pada benang
 
 // Ukuran bingkai kartu, supaya area gambar pas dengan poster
 const POSTER_RATIO = 1 / Math.SQRT2; // lebar / tinggi poster (ukuran A4)
@@ -1749,19 +1900,19 @@ const getCardHeight = (cardWidth: number, titleHeight: number) =>
 
 // Desktop: grid 3 kolom dengan jarak yang sama
 const COLUMN_X = [112, 350, 588]; // titik tengah tiap kolom
-const ROW_Y = [40, 388]; // posisi paku tiap baris
+const ROW_Y = [30, 422]; // posisi paku tiap baris
 
 const spot = (x: number, y: number, rotate: number): PinSpot => ({ x, y, rotate, anchor: 0.5 });
 
-// Tali baris atas, melengkung di atas kartu
+// Tali baris atas, menjuntai karena beratnya sendiri
 const TOP_ROPES = [
-  'M112 40 C 190 2, 272 2, 350 40',
-  'M350 40 C 428 2, 510 2, 588 40',
+  'M112 30 C 190 82, 272 82, 350 30',
+  'M350 30 C 428 82, 510 82, 588 30',
 ];
 
 const DESKTOP_BASE = {
   width: 700,
-  height: 690,
+  height: 764,
   cardWidth: 182,
   cardHeight: getCardHeight(182, TITLE_HEIGHT_DESKTOP),
 };
@@ -1778,8 +1929,8 @@ const DESKTOP_FIVE: Board = {
   ],
   ropes: [
     ...TOP_ROPES,
-    'M588 40 C 735 100, 690 400, 469 388',
-    'M469 388 C 390 350, 310 350, 231 388',
+    'M588 30 C 775 100, 730 480, 469 422',
+    'M469 422 C 390 474, 310 474, 231 422',
   ],
 };
 
@@ -1796,9 +1947,9 @@ const DESKTOP_SIX: Board = {
   ],
   ropes: [
     ...TOP_ROPES,
-    'M588 40 C 735 80, 735 348, 588 388',
-    'M588 388 C 510 350, 428 350, 350 388',
-    'M350 388 C 272 350, 190 350, 112 388',
+    'M588 30 C 772 90, 772 430, 588 422',
+    'M588 422 C 510 474, 428 474, 350 422',
+    'M350 422 C 272 474, 190 474, 112 422',
   ],
 };
 
@@ -1806,10 +1957,10 @@ const DESKTOP_SIX: Board = {
 function makeMobileBoard(count: number): Board {
   const cardWidth = 230;
   const cardHeight = getCardHeight(cardWidth, TITLE_HEIGHT_MOBILE);
-  const gap = cardHeight + 36; // jarak antar paku
+  const gap = cardHeight + 78; // jarak antar paku
 
   const spots: PinSpot[] = Array.from({ length: count }, (_, i) =>
-    spot(200, 36 + i * gap, i % 2 === 0 ? -2 : 2)
+    spot(200, 30 + i * gap, i % 2 === 0 ? -2 : 2)
   );
 
   const ropes = spots.slice(1).map((to, i) => {
@@ -1818,7 +1969,7 @@ function makeMobileBoard(count: number): Board {
     return `M${from.x} ${from.y} C ${side} ${from.y + 10}, ${side} ${to.y - 40}, ${to.x} ${to.y}`;
   });
 
-  return { width: 400, height: count * gap + 20, cardWidth, cardHeight, spots, ropes };
+  return { width: 400, height: count * gap + 4, cardWidth, cardHeight, spots, ropes };
 }
 
 type ServiceItem = { title: string; description: string };
@@ -1907,7 +2058,12 @@ function ServiceBoard({
     <div
       ref={ref}
       className={`relative mx-auto w-full ${className}`}
-      style={{ aspectRatio: `${board.width} / ${board.height}`, containerType: 'inline-size' }}
+      style={{
+        aspectRatio: `${board.width} / ${board.height}`,
+        containerType: 'inline-size',
+        // di layar lebar, tinggi papan dibatasi agar dua baris terlihat sekaligus
+        maxWidth: board.width > 500 ? `clamp(620px, calc(92svh * ${board.width / board.height}), 860px)` : undefined,
+      }}
     >
       {/* ---------- Kartu ---------- */}
       {services.map((service, i) => {
@@ -1923,7 +2079,7 @@ function ServiceBoard({
             animate={isVisible ? { opacity: 1, y: 0, rotate: spot.rotate } : undefined}
             transition={{ type: 'spring', stiffness: 120, damping: 9, delay: i * 0.18 }}
             whileHover={{ rotate: 0, scale: 1.05, zIndex: 15, transition: { duration: 0.25 } }}
-            className="group absolute outline-none"
+            className="group absolute z-10 outline-none"
             style={{
               left: percentX(spot.x - board.cardWidth * spot.anchor),
               top: percentY(spot.y - PIN_OFFSET),
@@ -1937,13 +2093,36 @@ function ServiceBoard({
             <motion.div
               animate={isVisible && !reduceMotion ? { rotate: [0, 0.6, 0, -0.6, 0] } : undefined}
               transition={{ duration: 5 + (i % 3), repeat: Infinity, ease: 'easeInOut', delay: 1.5 + i * 0.3 }}
-              className="flex h-full w-full flex-col bg-[#0757f3] shadow-[0_18px_28px_-12px_rgba(15,23,42,0.5)] group-focus-visible:ring-4 group-focus-visible:ring-sky-300"
+              className="relative flex h-full w-full flex-col bg-[#0757f3] shadow-[0_18px_28px_-12px_rgba(15,23,42,0.5)] group-focus-visible:ring-4 group-focus-visible:ring-sky-300"
               style={{
                 padding: fluid(CARD_PADDING),
                 borderRadius: fluid(18),
                 transformOrigin: `${spot.anchor * 100}% ${(PIN_OFFSET / board.cardHeight) * 100}%`,
               }}
             >
+              {/* benang gantung: dari paku ke dua sisi atas kartu */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute left-0 w-full overflow-visible"
+                style={{ bottom: '100%', height: fluid(-PIN_OFFSET) }}
+                fill="none"
+              >
+                {[
+                  { stroke: '#6f4a24', width: 2.6 },
+                  { stroke: '#d2a86f', width: 1.2 },
+                ].map((layer) => (
+                  <path
+                    key={layer.stroke}
+                    d="M22 108 L50 0 L78 108"
+                    stroke={layer.stroke}
+                    strokeWidth={layer.width}
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+              </svg>
               <div className="relative min-h-0 flex-1 overflow-hidden bg-white" style={{ borderRadius: fluid(11) }}>
                 <img
                   src={art}
@@ -1981,23 +2160,42 @@ function ServiceBoard({
       <svg
         aria-hidden="true"
         viewBox={`0 0 ${board.width} ${board.height}`}
-        className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
         fill="none"
       >
         {board.ropes.map((d, i) => (
           <g key={d}>
-            {/* tali digambar dari paku ke paku */}
+            {/* bayangan tali di papan, lalu serat tali; digambar dari paku ke paku */}
+            {[
+              { stroke: 'rgba(15,23,42,0.18)', width: 5, move: 'translate(4 9)' },
+              { stroke: '#6f4a24', width: 4.6 },
+              { stroke: '#b48450', width: 2.6 },
+            ].map((layer) => (
+              <motion.path
+                key={layer.stroke}
+                d={d}
+                transform={layer.move}
+                stroke={layer.stroke}
+                strokeWidth={layer.width}
+                strokeLinecap="round"
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={isVisible ? { pathLength: 1, opacity: 1 } : undefined}
+                transition={{
+                  pathLength: { duration: 0.7, delay: 0.9 + i * 0.6, ease: 'easeInOut' },
+                  opacity: { duration: 0.01, delay: 0.9 + i * 0.6 },
+                }}
+              />
+            ))}
+            {/* pilinan serat */}
             <motion.path
               d={d}
-              stroke="#111827"
-              strokeWidth="2"
+              stroke="#e4c391"
+              strokeWidth="2.2"
+              strokeDasharray="1.5 5"
               strokeLinecap="round"
-              initial={{ pathLength: 0, opacity: 0 }}
-              animate={isVisible ? { pathLength: 1, opacity: 1 } : undefined}
-              transition={{
-                pathLength: { duration: 0.7, delay: 0.9 + i * 0.6, ease: 'easeInOut' },
-                opacity: { duration: 0.01, delay: 0.9 + i * 0.6 },
-              }}
+              initial={{ opacity: 0 }}
+              animate={isVisible ? { opacity: 1 } : undefined}
+              transition={{ duration: 0.25, delay: 1.5 + i * 0.6 }}
             />
             {/* titik cahaya yang berjalan di sepanjang tali */}
             {!reduceMotion && (
@@ -2081,14 +2279,16 @@ export function Services() {
           backgroundSize: '36px 36px',
         }}
       />
-      <div className="relative mx-auto max-w-5xl">
+      <FlyingRocket />
+
+      <div className="relative mx-auto max-w-7xl">
         <motion.h2
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 0.65, ease: 'easeOut' }}
           id="services-heading"
-          className="mb-8 text-center text-5xl font-black italic leading-none tracking-[-0.06em] text-dark sm:text-6xl md:mb-10 md:text-8xl"
+          className="mb-10 text-center font-black italic leading-none text-4xl sm:text-5xl md:text-6xl lg:text-7xl tracking-tighter text-dark md:mb-14"
         >
           SERVICE
         </motion.h2>

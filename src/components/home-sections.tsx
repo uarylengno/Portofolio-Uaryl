@@ -24,6 +24,19 @@ import {
   PenTool,
   Server,
   Zap,
+  ShoppingCart,
+  Receipt,
+  MapPin,
+  Utensils,
+  Search,
+  Tag,
+  History as HistoryIcon,
+  User,
+  FolderOpen,
+  BookOpen,
+  Trophy,
+  Camera,
+  Globe,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -145,7 +158,7 @@ export function Hero() {
         className="absolute inset-0 pointer-events-none z-[1]"
         style={{
           background:
-            'radial-gradient(ellipse at 25% 45%, rgba(6, 28, 64, 0.35) 0%, rgba(6, 28, 64, 0.12) 55%, transparent 80%)',
+            'radial-gradient(ellipse at 50% 45%, rgba(6, 28, 64, 0.35) 0%, rgba(6, 28, 64, 0.12) 55%, transparent 80%)',
         }}
       />
 
@@ -154,10 +167,10 @@ export function Hero() {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease: SMOOTH_EASE }}
-          className="relative z-20 w-full min-w-0 lg:z-auto lg:col-span-12 max-w-4xl"
+          className="relative z-20 w-full min-w-0 lg:z-auto lg:col-span-12 max-w-4xl lg:mx-auto lg:text-center"
         >
           {/* Judul besar: Portofolio + nama */}
-          <h1 className="font-black tracking-tighter mb-6 flex flex-col items-start gap-1">
+          <h1 className="font-black tracking-tighter mb-6 flex flex-col items-start gap-1 lg:items-center">
             <span
               className="max-w-full leading-[0.9] text-surface-white break-words drop-shadow-[0_4px_16px_rgba(2,20,50,0.55)]"
               style={{ fontSize: 'clamp(2.75rem, 13vw, 6.5rem)' }}
@@ -173,12 +186,12 @@ export function Hero() {
           </h1>
 
           {/* Tagline singkat */}
-          <p className="text-surface-white text-lg md:text-xl font-medium max-w-xl mb-12 leading-relaxed drop-shadow-[0_2px_8px_rgba(2,20,50,0.65)]">
+          <p className="text-surface-white text-lg md:text-xl font-medium max-w-xl mb-12 leading-relaxed lg:mx-auto drop-shadow-[0_2px_8px_rgba(2,20,50,0.65)]">
             {config.personal.tagline}
           </p>
 
           {/* Tombol ajakan */}
-          <div className="flex flex-col sm:flex-row flex-wrap gap-4">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-4 lg:justify-center">
             <a
               href="#projects"
               className="w-full sm:w-auto text-center bg-accent text-[#111111] px-6 sm:px-8 py-4 rounded-full font-bold text-sm tracking-wider hover:bg-white hover:scale-105 transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
@@ -229,27 +242,32 @@ export function About() {
           viewport={{ once: true, amount: 0.25 }}
           transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
         >
+          <div className="relative mx-auto w-3/4 lg:w-full">
           <motion.div
             aria-hidden="true"
-            className="absolute top-0 right-0 z-0 h-32 w-32 rounded-full bg-accent"
+            className="absolute top-0 right-0 z-0 h-24 w-24 lg:h-32 lg:w-32 rounded-full bg-accent"
             animate={{ x: [0, 10, 0], y: [0, -16, 0], scale: [1, 1.08, 1] }}
             transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
           />
           <motion.div
             aria-hidden="true"
-            className="absolute bottom-0 left-0 z-0 h-48 w-48 rounded-full bg-primary"
+            className="absolute bottom-0 left-0 z-0 h-32 w-32 lg:h-48 lg:w-48 rounded-full bg-primary"
             animate={{ x: [0, -10, 0], y: [0, 14, 0], scale: [1, 1.06, 1] }}
             transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
           />
 
           <motion.div
+            className="relative z-10"
+            animate={{ y: [0, -8, 0] }}
+            transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+          >
+          <motion.div
             onPointerMove={tilt.onPointerMove}
             onPointerLeave={tilt.onPointerLeave}
             style={tilt.style}
-            className="relative z-10 mx-auto aspect-square w-3/4 overflow-hidden rounded-full border-8 border-surface-white bg-surface-white shadow-2xl lg:w-full"
-            animate={{ y: [0, -8, 0] }}
-            transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
+            className="relative aspect-square w-full overflow-hidden rounded-full border-8 border-surface-white bg-surface-white shadow-2xl"
             whileHover={{ scale: 1.035, rotate: 2 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 20 }}
           >
             <ImageWithFallback
               src={ABOUT_IMAGE}
@@ -263,6 +281,8 @@ export function About() {
               transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 4.5, ease: 'easeInOut' }}
             />
           </motion.div>
+          </motion.div>
+          </div>
         </motion.div>
 
         {/* ---------- Kolom kanan: teks ---------- */}
@@ -419,15 +439,15 @@ const CHIP: Variants = {
 };
 
 // Animasi isi pop-up: muncul bergantian
-const POPUP_LIST: Variants = { show: { transition: { delayChildren: 0.25, staggerChildren: 0.08 } } };
+const POPUP_LIST: Variants = { show: { transition: { delayChildren: 0.08, staggerChildren: 0.035 } } };
 const POPUP_ITEM: Variants = {
-  hidden: { opacity: 0, y: 30, filter: 'blur(8px)' },
-  show: { opacity: 1, y: 0, filter: 'blur(0px)', transition: { type: 'spring', stiffness: 220, damping: 20 } },
+  hidden: { opacity: 0, y: 14 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } },
 };
 
 // Detail tambahan untuk pop-up, dua bahasa: [Indonesia, Inggris]
 type Pair = [string, string];
-type Detail = { match: RegExp; hook: Pair; story: Pair; features: [string, Pair, Pair][]; perks: Pair[]; teaser: Pair; colors: [string, string]; badge?: Pair; hideRole?: boolean };
+type Detail = { match: RegExp; hook: Pair; story: Pair; features: [LucideIcon, Pair, Pair][]; perks: Pair[]; teaser: Pair; colors: [string, string]; badge?: Pair; hideRole?: boolean };
 
 const PROJECT_DETAILS: Detail[] = [
   {
@@ -440,10 +460,10 @@ const PROJECT_DETAILS: Detail[] = [
       'Dapur Kuliner Pak Ndut is a home-style food business. This website brings the menu, business information, and ordering together in one place, easy to use on both laptop and phone.',
     ],
     features: [
-      ['🛒', ['Keranjang otomatis', 'Automatic cart'], ['Pilihan menu langsung masuk ke keranjang belanja.', 'Chosen dishes go straight into the cart.']],
-      ['🧾', ['Total langsung terhitung', 'Instant total'], ['Harga dijumlahkan otomatis, tanpa hitung manual.', 'Prices are added up automatically.']],
-      ['📍', ['Lacak pesanan', 'Order tracking'], ['Status pesanan: pending, selesai, atau batal.', 'Order status: pending, completed, or cancelled.']],
-      ['🍽️', ['Kelola menu', 'Menu management'], ['Menu bisa ditambah, diubah, dan dihapus.', 'Dishes can be added, edited, and removed.']],
+      [ShoppingCart, ['Keranjang otomatis', 'Automatic cart'], ['Pilihan menu langsung masuk ke keranjang belanja.', 'Chosen dishes go straight into the cart.']],
+      [Receipt, ['Total langsung terhitung', 'Instant total'], ['Harga dijumlahkan otomatis, tanpa hitung manual.', 'Prices are added up automatically.']],
+      [MapPin, ['Lacak pesanan', 'Order tracking'], ['Status pesanan: pending, selesai, atau batal.', 'Order status: pending, completed, or cancelled.']],
+      [Utensils, ['Kelola menu', 'Menu management'], ['Menu bisa ditambah, diubah, dan dihapus.', 'Dishes can be added, edited, and removed.']],
     ],
     perks: [
       ['Tampilan simpel dan mudah digunakan', 'Simple, easy interface'],
@@ -467,11 +487,11 @@ const PROJECT_DETAILS: Detail[] = [
       'A food ordering app for Dapur Kuliner Pak Ndut. Search the menu, pick a category, add to cart, and check your order history. Designed to make ordering quick and easy to understand.',
     ],
     features: [
-      ['🔍', ['Cari menu', 'Menu search'], ['Pencarian menu yang cepat dan praktis.', 'Quick and practical menu search.']],
-      ['🏷️', ['Filter kategori', 'Category filter'], ['Saring makanan atau minuman dengan sekali ketuk.', 'Filter food or drinks with one tap.']],
-      ['🛒', ['Keranjang belanja', 'Shopping cart'], ['Atur pesanan sebelum dikirim.', 'Manage your order before sending it.']],
-      ['📜', ['Riwayat pesanan', 'Order history'], ['Lihat lagi transaksi sebelumnya.', 'Look back at past transactions.']],
-      ['👤', ['Profil pengguna', 'User profile'], ['Atur data akun sendiri.', 'Manage your own account data.']],
+      [Search, ['Cari menu', 'Menu search'], ['Pencarian menu yang cepat dan praktis.', 'Quick and practical menu search.']],
+      [Tag, ['Filter kategori', 'Category filter'], ['Saring makanan atau minuman dengan sekali ketuk.', 'Filter food or drinks with one tap.']],
+      [ShoppingCart, ['Keranjang belanja', 'Shopping cart'], ['Atur pesanan sebelum dikirim.', 'Manage your order before sending it.']],
+      [HistoryIcon, ['Riwayat pesanan', 'Order history'], ['Lihat lagi transaksi sebelumnya.', 'Look back at past transactions.']],
+      [User, ['Profil pengguna', 'User profile'], ['Atur data akun sendiri.', 'Manage your own account data.']],
     ],
     perks: [
       ['Tampilan modern dan ramah pengguna', 'Modern, user-friendly design'],
@@ -491,11 +511,11 @@ const PROJECT_DETAILS: Detail[] = [
       'LOTUS (Loceret Satu Siap) is the digital ecosystem of SMP Negeri 1 Loceret: a school website for public information, and an app that keeps teachers\u2019 work in one place.',
     ],
     features: [
-      ['🗂️', ['Arsip dokumen guru', 'Teacher archive'], ['Administrasi dan dokumen tersimpan rapi.', 'Administration and documents kept tidy.']],
-      ['📚', ['LMS dan penilaian', 'LMS and grading'], ['Pembelajaran, absensi, dan nilai terhubung.', 'Learning, attendance, and grades connected.']],
-      ['🏆', ['XP dan leaderboard', 'XP and leaderboard'], ['Ada rank dan badge agar guru makin aktif.', 'Ranks and badges to keep teachers active.']],
-      ['📸', ['Galeri kegiatan', 'Activity gallery'], ['Dokumentasi momen penting sekolah.', 'Documentation of school moments.']],
-      ['🌐', ['Website sekolah', 'School website'], ['Informasi sekolah dengan pengelolaan admin.', 'School information managed by admins.']],
+      [FolderOpen, ['Arsip dokumen guru', 'Teacher archive'], ['Administrasi dan dokumen tersimpan rapi.', 'Administration and documents kept tidy.']],
+      [BookOpen, ['LMS dan penilaian', 'LMS and grading'], ['Pembelajaran, absensi, dan nilai terhubung.', 'Learning, attendance, and grades connected.']],
+      [Trophy, ['XP dan leaderboard', 'XP and leaderboard'], ['Ada rank dan badge agar guru makin aktif.', 'Ranks and badges to keep teachers active.']],
+      [Camera, ['Galeri kegiatan', 'Activity gallery'], ['Dokumentasi momen penting sekolah.', 'Documentation of school moments.']],
+      [Globe, ['Website sekolah', 'School website'], ['Informasi sekolah dengan pengelolaan admin.', 'School information managed by admins.']],
     ],
     perks: [
       ['Pekerjaan guru terpusat dan praktis', 'Teacher work in one practical place'],
@@ -558,9 +578,8 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
     <>
       {/* Header: judul + ikon panah (hanya hiasan, karena seluruh kartu bisa diklik) */}
       <div className="flex justify-between items-start mb-6 gap-4">
-        {/* Kata pertama judul dipisah ke baris sendiri */}
-        <h3 className="break-words text-2xl sm:text-3xl font-black tracking-tight leading-[1.1] pr-2 sm:pr-4 whitespace-pre-wrap">
-          {project.title.replace(' ', '\n')}
+        <h3 className="break-words text-2xl sm:text-3xl lg:text-2xl xl:text-3xl font-black tracking-tight leading-[1.1] pr-2 sm:pr-4 [text-wrap:balance]">
+          {project.title}
         </h3>
         {project.comingSoon ? (
           <span className="flex-shrink-0 rounded-full bg-accent px-3 py-2 text-center text-xs font-black tracking-wide text-dark">
@@ -593,7 +612,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
           <ImageWithFallback
             src={project.image}
             alt={project.title}
-            className="block h-auto w-full transition-transform duration-700 ease-out group-hover:scale-110"
+            className="block h-auto w-full transition-transform duration-700 ease-out group-hover:scale-[1.03]"
           />
 
           {/* Tirai yang terbuka saat gambar pertama kali terlihat */}
@@ -748,13 +767,12 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
                 role="dialog"
                 aria-modal="true"
                 aria-label={project.title}
-                initial={{ opacity: 0, y: 140, scale: 0.6, rotateX: 40, rotate: -6 }}
-                animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0, rotate: 0 }}
-                exit={{ opacity: 0, y: 100, scale: 0.7, rotateX: -25, rotate: 4, transition: { duration: 0.25 } }}
-                transition={{ type: 'spring', stiffness: 170, damping: 18 }}
-                style={{ transformPerspective: 1200 }}
+                initial={{ opacity: 0, y: 60, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 30, scale: 0.96, transition: { duration: 0.2 } }}
+                transition={{ type: 'spring', stiffness: 260, damping: 26 }}
                 onClick={(e) => e.stopPropagation()}
-                className={`relative flex max-h-[90svh] w-full flex-col overflow-y-auto rounded-[2rem] bg-surface-white text-dark shadow-2xl md:flex-row md:overflow-hidden ${
+                className={`relative flex max-h-[90svh] w-full flex-col overflow-hidden rounded-[2rem] bg-surface-white text-dark shadow-2xl ${
                   project.comingSoon ? 'max-w-xl' : 'max-w-[calc(min(63.6svh,50vw)+36rem)] md:h-[min(90svh,70.7vw)]'
                 }`}
               >
@@ -773,28 +791,25 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
                   <X size={20} />
                 </motion.button>
 
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
                 {/* Kiri: poster utuh */}
                 {!project.comingSoon && (
-                  <div className="relative aspect-[1/1.414] w-full shrink-0 overflow-hidden md:aspect-auto md:h-full md:w-[min(63.6svh,50vw)]">
+                  <div
+                    className="relative h-[45svh] w-full shrink-0 overflow-hidden md:h-full md:w-[min(63.6svh,50vw)]"
+                    style={{ backgroundColor: detail?.colors[0] ?? '#1e1b4b' }}
+                  >
                     <motion.div
                       className="h-full"
-                      initial={{ scale: 1.25 }}
+                      initial={{ scale: 1.06 }}
                       animate={{ scale: 1 }}
-                      transition={{ duration: 1.1, ease: SMOOTH_EASE }}
+                      transition={{ duration: 0.8, ease: SMOOTH_EASE }}
                     >
                       <ImageWithFallback
                         src={project.image}
                         alt={project.title}
-                        className="block h-full w-full object-cover"
+                        className="block h-full w-full object-contain md:object-cover"
                       />
                     </motion.div>
-                    <motion.div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 origin-left bg-primary"
-                      initial={{ scaleX: 1 }}
-                      animate={{ scaleX: 0 }}
-                      transition={{ duration: 0.7, delay: 0.2, ease: SMOOTH_EASE }}
-                    />
                   </div>
                 )}
 
@@ -808,7 +823,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
                   >
                     {/* Kepala berwarna sesuai tema poster */}
                     <div
-                      className="relative mb-6 overflow-hidden px-6 pb-7 pt-16 text-white sm:px-8"
+                      className="relative mb-6 overflow-hidden px-6 pb-7 pt-6 text-white sm:px-8 md:pt-16"
                       style={{ background: `linear-gradient(135deg, ${(detail?.colors ?? ['#1e1b4b', '#250BF0']).join(', ')})` }}
                     >
                       {[0, 1].map((n) => (
@@ -850,23 +865,23 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
                           <motion.h4 variants={POPUP_ITEM} className="mb-3 text-sm font-black uppercase tracking-widest">
                             {t('Fitur utama', 'Main features')}
                           </motion.h4>
-                          <div className="mb-7 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {detail.features.map(([icon, title, text], n) => (
+                          <div className="mb-7 grid grid-cols-1 gap-3 xl:grid-cols-2">
+                            {detail.features.map(([FeatureIcon, title, text], n) => (
                               <motion.div
                                 key={title[0]}
                                 variants={POPUP_ITEM}
                                 whileHover={{ y: -4, scale: 1.03 }}
                                 className={`flex gap-3 rounded-2xl p-4 ${
-                                  n === detail.features.length - 1 && n % 2 === 0 ? 'sm:col-span-2' : ''
+                                  n === detail.features.length - 1 && n % 2 === 0 ? 'xl:col-span-2' : ''
                                 }`}
                                 style={{ backgroundColor: `${detail.colors[1]}14`, border: `1px solid ${detail.colors[1]}33` }}
                               >
                                 <span
                                   aria-hidden="true"
-                                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl"
-                                  style={{ backgroundColor: `${detail.colors[1]}2e` }}
+                                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                                  style={{ backgroundColor: `${detail.colors[1]}2e`, color: detail.colors[0] }}
                                 >
-                                  {icon}
+                                  <FeatureIcon size={20} />
                                 </span>
                                 <span>
                                   <span className="block text-sm font-black">{t(...title)}</span>
@@ -905,17 +920,16 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
                     </div>
                   </motion.div>
 
-                  <div className="shrink-0 border-t border-primary/15 p-5 text-center sm:px-8">
+                  <div className="sticky bottom-0 z-10 shrink-0 border-t border-primary/15 bg-surface-white p-4 text-center sm:px-8 md:static md:p-5">
                     {projectLink ? (
                       <>
-                        {detail && <p className="mb-3 text-sm font-bold text-dark/80">{t(...detail.teaser)}</p>}
+                        {detail && <p className="mb-3 hidden text-sm sm:block font-bold text-dark/80">{t(...detail.teaser)}</p>}
                         <motion.a
                           href={projectLink}
                           target="_blank"
                           rel="noreferrer"
-                          animate={{ scale: [1, 1.03, 1] }}
-                          transition={{ duration: 1.6, repeat: Infinity }}
-                          whileHover={{ scale: 1.06 }}
+                          whileHover={{ scale: 1.03 }}
+                          transition={{ type: 'spring', stiffness: 320, damping: 20 }}
                           whileTap={{ scale: 0.95 }}
                           className="relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-primary px-6 py-4 text-sm font-bold tracking-wider text-surface-white shadow-lg shadow-primary/30"
                         >
@@ -938,6 +952,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
                       </p>
                     )}
                   </div>
+                </div>
                 </div>
               </motion.div>
             </motion.div>
@@ -965,8 +980,8 @@ export function SelectedWorks() {
           />
           <p className="text-lg md:text-xl text-muted font-medium">
             {t(
-              'Kumpulan proyek aplikasi dan website, termasuk Dapur Kuliner Pak Ndut serta proyek SMP Negeri 1 Loceret yang sedang disiapkan.',
-              'A collection of app and website projects, including Pak Ndut Culinary Kitchen and the upcoming SMP Negeri 1 Loceret project.'
+              'Kumpulan proyek aplikasi dan website, termasuk Dapur Kuliner Pak Ndut serta aplikasi dan website SMP Negeri 1 Loceret.',
+              'A collection of app and website projects, including Pak Ndut Culinary Kitchen and the SMP Negeri 1 Loceret app and website.'
             )}
           </p>
         </div>
@@ -1008,15 +1023,34 @@ export function Designs() {
   const current = Math.min(active, Math.max(list.length - 1, 0));
   const go = (dir: -1 | 1) => setActive(Math.min(Math.max(current + dir, 0), list.length - 1));
 
-  // Ganti otomatis tiap 10 detik. Hitungan diulang setiap kartu berpindah,
-  // jadi selalu pas dengan garis waktu di bawah judul karya
-  useEffect(() => {
-    if (list.length < 2 || preview) return;
+  // Ganti otomatis tiap 10 detik, bolak-balik agar tidak meloncat dari akhir ke awal
+  const direction = useRef<1 | -1>(1);
+  const [drag, setDrag] = useState(0); // geseran jari, dalam satuan kartu
+  const isDragging = drag !== 0;
 
-    const timer = window.setTimeout(() => setActive((current + 1) % list.length), 10000);
+  useEffect(() => {
+    if (list.length < 2 || preview || isDragging) return;
+
+    const timer = window.setTimeout(() => {
+      if (current >= list.length - 1) direction.current = -1;
+      else if (current <= 0) direction.current = 1;
+      setActive(current + direction.current);
+    }, 10000);
 
     return () => window.clearTimeout(timer);
-  }, [current, list.length, preview]);
+  }, [current, list.length, preview, isDragging]);
+
+  // Pop-up gambar: tutup dengan Esc dan kunci scroll halaman
+  useEffect(() => {
+    if (!preview) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPreview(null);
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, [preview]);
 
   // Kartu "mekar" dari tumpukan saat galeri terlihat
   const galleryRef = useRef<HTMLDivElement>(null);
@@ -1103,17 +1137,28 @@ export function Designs() {
           // ditandai saat masih digeser, karena klik terjadi sebelum onPanEnd
           onPan={(_, info) => {
             if (Math.abs(info.offset.x) > 10) swiped.current = true;
+            if (!swiped.current) return;
+            // Kartu mengikuti jari; di ujung daftar terasa tertahan
+            let next = info.offset.x / 220;
+            if ((current === 0 && next > 0) || (current === list.length - 1 && next < 0)) next *= 0.3;
+            setDrag(next);
           }}
           onPanEnd={(_, info) => {
-            if (Math.abs(info.offset.x) < 50) return;
-            go(info.offset.x < 0 ? 1 : -1);
+            setDrag(0);
+            if (!swiped.current) return;
+            // Geseran cepat bisa melompati beberapa kartu
+            const distance = info.offset.x + info.velocity.x * 0.15;
+            if (Math.abs(distance) < 50) return;
+            const steps = Math.max(1, Math.round(Math.abs(distance) / 220));
+            const target = current + (distance < 0 ? steps : -steps);
+            setActive(Math.min(Math.max(target, 0), list.length - 1));
           }}
           style={{ ...tilt.style, touchAction: 'pan-y' }}
         >
           <div className="relative h-[330px] min-[360px]:h-[350px] sm:h-[440px]" style={{ perspective: '1400px' }}>
             {list.map((d, i) => {
-              const offset = isShown ? i - current : 0; // 0 = tengah, negatif = kiri, positif = kanan
-              const abs = Math.abs(i - current);
+              const offset = isShown ? i - current + drag : 0; // 0 = tengah, negatif = kiri, positif = kanan
+              const abs = Math.abs(i - current + drag);
               const isCenter = i === current;
               return (
                 <button
@@ -1125,12 +1170,14 @@ export function Designs() {
                     else setActive(i);
                   }}
                   aria-label={d.title}
-                  className="group absolute top-0 left-1/2 w-[min(72vw,14rem)] sm:w-72 transition-all duration-700 ease-[cubic-bezier(0.34,1.45,0.64,1)]"
+                  className={`group absolute top-0 left-1/2 w-[min(72vw,14rem)] sm:w-72 ease-[cubic-bezier(0.34,1.3,0.64,1)] ${
+                    isDragging ? 'transition-none' : 'transition-all duration-700'
+                  }`}
                   style={{
                     transform: `translateX(${-50 + offset * 78}%) translateY(${isShown ? abs * 14 : 120}px) rotateY(${offset * -30}deg) rotate(${offset * 4}deg) scale(${isCenter ? 1 : 0.84})`,
-                    zIndex: 10 - abs,
-                    opacity: !isShown || abs > 2 ? 0 : 1 - abs * 0.3,
-                    pointerEvents: abs > 2 ? 'none' : 'auto',
+                    zIndex: 10 - Math.round(abs),
+                    opacity: !isShown || abs > 2.5 ? 0 : Math.max(0, 1 - abs * 0.3),
+                    pointerEvents: abs > 2.5 ? 'none' : 'auto',
                   }}
                 >
                   {/* Kartu tengah melayang pelan */}
@@ -1226,6 +1273,7 @@ export function Designs() {
       </div>
 
       {/* ---------- Popup gambar penuh ---------- */}
+      {createPortal(
       <AnimatePresence>
         {preview && (
           <motion.div
@@ -1233,7 +1281,7 @@ export function Designs() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setPreview(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm cursor-pointer"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm cursor-pointer"
           >
             <button
               onClick={() => setPreview(null)} aria-label="Close"
@@ -1258,7 +1306,9 @@ export function Designs() {
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+        document.body,
+      )}
     </section>
     </MotionConfig>
   );
@@ -1481,7 +1531,7 @@ export function Skills() {
         </div>
 
         {/* ---------- Grid kartu: 1 kolom di HP, 2 di tablet, 4 di desktop ---------- */}
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
           {SKILL_GROUPS.map((group, index) => (
             <SkillCard key={group.skills[0]} group={group} index={index} />
           ))}

@@ -16,6 +16,11 @@ export interface PixelCatOptions {
   hideButton?: boolean;
   ariaLabel?: string;
 }
+export interface PixelCatState {
+  scale?: number;
+  hidden?: boolean;
+  [key: string]: unknown;
+}
 export interface PixelCatController {
   hide(): void;
   show(): void;
@@ -25,7 +30,7 @@ export interface PixelCatController {
   pause(): void;
   resume(): void;
   destroy(): void;
-  getState(): unknown;
+  getState(): PixelCatState | null;
 }
 export function mountPixelCat(opts?: PixelCatOptions): PixelCatController;
 export default mountPixelCat;

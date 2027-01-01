@@ -24,15 +24,9 @@ const anim = (dur: number, delay: number, amp = 1): AnimVars => ({
 /** Titik jangkar sprite di pixel-cat.esm.js: tengah kepala (x) pada kanvas 44 x 38. */
 const CAT_AX = 22;
 
-type CatState = { scale: number; hidden: boolean };
-type CatApi = {
+type CatApi = ReturnType<typeof mountPixelCat> & {
   brain?: any;
-  hidden?: boolean;
-  element?: HTMLElement | null;
-  getState(): CatState | null;
-  hide(): void;
-  show(): void;
-  destroy(): void;
+  hunt?: (x: number, y: number) => boolean;
 };
 type CatRef = { current: CatApi | null };
 
@@ -157,7 +151,9 @@ const BUSH_LUMPS: [number, number, number][] = [
 
 function buildBush(seed: number) {
   const rnd = seeded(seed);
-  const clusters = BUSH_LUMPS.map(([cx, cy, r]) => {
+  // Tiap semak punya susunan rumpun sendiri
+  const clusters = BUSH_LUMPS.map(([bx0, by0, br0]) => {
+    const cx = bx0 * (0.82 + rnd() * 0.36), cy = by0 * (0.7 + rnd() * 0.6), r = br0 * (0.72 + rnd() * 0.5);
     const paths = ['', '', ''];
     let veins = '';
     let glow = '';
@@ -309,8 +305,18 @@ function Hill({ pts, fill, colors, seed, count, len, texture, relief, shade }: H
   const grass = useMemo(() => blades(pts, seed, count, len, 75), [pts, seed, count, len]);
   const line = ridgeLine(pts);
   const area = `${line}V440H0Z`;
+  const clipId = `hill-${useId().replace(/:/g, '')}`;
+  // Gundukan: sisi kanan terkena matahari, sisi kiri teduh
+  const mounds = useMemo(() => {
+    const rnd = seeded(seed * 131 + 7);
+    return Array.from({ length: 13 }, (_, i) => {
+      const x = i * 115 + rnd() * 70;
+      return { x, y: yAt(pts, x) + 24 + rnd() * 34, rx: 55 + rnd() * 80, ry: 14 + rnd() * 20 };
+    });
+  }, [pts, seed]);
   return (
     <g>
+      <clipPath id={clipId}><path d={area} /></clipPath>
       {[[28, 0.07], [16, 0.1], [7, 0.16]].map(([w, o]) => (
         <path key={w} d={line} transform="translate(-5 -2)" fill="none" stroke="#24420c" strokeWidth={w} opacity={o} />
       ))}
@@ -318,6 +324,20 @@ function Hill({ pts, fill, colors, seed, count, len, texture, relief, shade }: H
       <path d={area} fill={relief} className="pc-soft" opacity="0.55" />
       <path d={area} fill={texture} className="pc-soft" />
       <path d={area} fill={shade} />
+      <g clipPath={`url(#${clipId})`}>
+        {mounds.map((m, i) => (
+          <g key={i}>
+            <ellipse cx={m.x - m.rx * 0.45} cy={m.y + m.ry * 0.5} rx={m.rx} ry={m.ry} fill={`url(#${clipId}-dark)`} />
+            <ellipse cx={m.x + m.rx * 0.25} cy={m.y - m.ry * 0.35} rx={m.rx * 0.75} ry={m.ry * 0.8} fill={`url(#${clipId}-light)`} />
+          </g>
+        ))}
+      </g>
+      {([['dark', '#1f3f08', 0.42], ['light', '#fff09a', 0.38]] as const).map(([name, color, opacity]) => (
+        <radialGradient key={name} id={`${clipId}-${name}`}>
+          <stop offset="0%" stopColor={color} stopOpacity={opacity} />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </radialGradient>
+      ))}
       {/* Rim light di punggung bukit */}
       <path d={line} fill="none" stroke="#ffe9a0" strokeWidth="5" opacity="0.08" />
       <path d={line} fill="none" stroke="#fff3bd" strokeWidth="1.2" opacity="0.3" />
@@ -335,7 +355,7 @@ const PATH_BOTTOM: Pts = [[-24, 400], [240, 406], [420, 418], [760, 408], [1100,
 
 function DirtPath({ fill, shine, soil, rough }: { fill: string; shine: string; soil: string; rough: string }) {
   const puddleId = `puddle-${useId().replace(/:/g, '')}`;
-  const { shape, dark, lit, gloss, cracks, pools, ripple, clods, clodLight, sprouts, stones, top, bottom, clumps, crumbs } = useMemo(() => {
+  const { shape, dark, lit, gloss, cracks, pools, ripple, clods, clodLight, sprouts, lip, lipShade, prints, stones, top, bottom, clumps, crumbs } = useMemo(() => {
     const rnd = seeded(91);
     const oval = (cx: number, cy: number, rx: number, ry: number) =>
       `M${f(cx - rx)} ${f(cy)}a${f(rx)} ${f(ry)} 0 1 0 ${f(rx * 2)} 0a${f(rx)} ${f(ry)} 0 1 0 ${f(-rx * 2)} 0`;
@@ -372,7 +392,7 @@ function DirtPath({ fill, shine, soil, rough }: { fill: string; shine: string; s
     };
     // Genangan lumpur: tiap lapis memudar ke tepi sehingga menyatu dengan tanah
     const pools: { wet: string; water: string; sky: string }[] = [];
-    let ripple = '', clods = '', clodLight = '', sprouts = '';
+    let ripple = '', clods = '', clodLight = '', sprouts = '', lip = '', lipShade = '', prints = '';
     for (let i = 0; i < 8; i++) {
       const x = 90 + i * 172 + rnd() * 90;
       const y = yAt(PATH_TOP, x) + (yAt(PATH_BOTTOM, x) - yAt(PATH_TOP, x)) * (0.38 + rnd() * 0.35);
@@ -383,6 +403,13 @@ function DirtPath({ fill, shine, soil, rough }: { fill: string; shine: string; s
         sky: blob(x + rx * 0.18, y - ry * 0.08, rx * 0.7, ry * 0.55, 0.3),
       });
       ripple += `M${f(x - rx * 0.55)} ${f(y + ry * 0.3)}q${f(rx * 0.3)} ${f(ry * 0.25)} ${f(rx * 0.6)} 0M${f(x + rx * 0.1)} ${f(y - ry * 0.35)}q${f(rx * 0.2)} ${f(-ry * 0.15)} ${f(rx * 0.4)} 0`;
+      lip += `M${f(x - rx * 0.95)} ${f(y + ry * 0.35)}Q${f(x)} ${f(y + ry * 1.75)} ${f(x + rx * 0.95)} ${f(y + ry * 0.3)}`;
+      lipShade += `M${f(x - rx * 0.95)} ${f(y - ry * 0.3)}Q${f(x)} ${f(y - ry * 1.6)} ${f(x + rx * 0.95)} ${f(y - ry * 0.35)}`;
+      for (let j = 0; j < 4; j++) {
+        const px = x + rx * 1.5 + j * 15, py = y + (j % 2 ? 4 : -2);
+        prints += oval(px, py, 3.2, 1.6);
+        for (const t of [-1, 0, 1]) prints += oval(px + 4, py + t * 1.5, 1, 0.6);
+      }
       // Gumpalan tanah dan kerikil menutupi tepi air
       for (let j = 0; j < 34; j++) {
         const a = rnd() * 6.283, d = 0.85 + rnd() * 0.55;
@@ -429,7 +456,7 @@ function DirtPath({ fill, shine, soil, rough }: { fill: string; shine: string; s
     const back = ridgeLine([...PATH_BOTTOM]).slice(1).split('L').reverse().join('L');
     return {
       shape: `${ridgeLine(PATH_TOP)}L${back}Z`,
-      dark, lit, gloss, cracks, pools, ripple, clods, clodLight, sprouts, stones, clumps, crumbs,
+      dark, lit, gloss, cracks, pools, ripple, clods, clodLight, sprouts, lip, lipShade, prints, stones, clumps, crumbs,
       top: blades(PATH_TOP, 17, 300, 8, 3),
       bottom: blades(PATH_BOTTOM, 23, 340, 12, 7),
     };
@@ -466,6 +493,9 @@ function DirtPath({ fill, shine, soil, rough }: { fill: string; shine: string; s
           <path d={pool.water} fill={rough} className="pc-soft" opacity="0.3" />
         </g>
       ))}
+      <path d={lipShade} fill="none" stroke="#3a1f0a" strokeWidth="2.6" strokeLinecap="round" opacity="0.4" />
+      <path d={lip} fill="none" stroke="#f0c592" strokeWidth="1.8" strokeLinecap="round" opacity="0.6" />
+      <path d={prints} fill="#52300f" opacity="0.38" />
       <path d={ripple} fill="none" stroke="#ffe8c4" strokeWidth="0.7" strokeLinecap="round" opacity="0.45" />
       <path d={clods} fill="#9c6a3c" />
       <path d={clodLight} fill="#dcb286" opacity="0.8" />
@@ -629,6 +659,7 @@ function Cloud({ x, y, s = 1, dur, delay, fill }: { x: number; y: number; s?: nu
 const BUTTERFLIES = [
   { x: 300, y: 270, c1: '#ffe08a', c2: '#ff7a1a', size: 0.66, speed: 46, fade: 1 },
   { x: 1060, y: 250, c1: '#bfe9ff', c2: '#2f7de1', size: 0.54, speed: 38, fade: 0.95 },
+  { x: 700, y: 230, c1: '#ffd9ea', c2: '#e8528f', size: 0.44, speed: 30, fade: 0.88 },
 ];
 
 const WING_UP = 'M1 -3C5 -15 17 -22 23 -17C27 -12 20 -2 11 0C6 1 2 0 1 -1Z';
@@ -662,13 +693,15 @@ function Butterfly({ x, y, c1, c2, size, fade, gid }: (typeof BUTTERFLIES)[numbe
         </radialGradient>
       </defs>
       <path d="M-1 0L-6 7L-7 11M0 2L-3 9L-3 13M1 0L6 7L7 11M1 2L4 9L4 13" fill="none" stroke="#2b1a14" strokeWidth="0.7" />
-      <g data-wing="-1" transform="scale(-1 1)">{wing}</g>
+      <g data-wing="-1" transform="scale(-1 1)" style={{ filter: 'brightness(0.68)' }}>{wing}</g>
       <g data-wing="1">{wing}</g>
       <ellipse cy="3" rx="1.8" ry="7" fill="#2b1a14" />
       <ellipse cy="-4" rx="2.3" ry="3.5" fill="#3d281c" />
       <path d="M-1.6 1h3.2M-1.8 4h3.6M-1.4 7h2.8" stroke="#a8805a" strokeWidth="0.6" />
       <path d="M1.2 -6V9" stroke="#ffd9a0" strokeWidth="0.5" opacity="0.8" />
       <circle cy="-8.5" r="2.2" fill="#2b1a14" />
+      <ellipse cx="0.8" cy="-4.5" rx="0.8" ry="2" fill="#c9a06a" opacity="0.8" />
+      <circle cx="0.8" cy="-9.3" r="0.7" fill="#fff" opacity="0.85" />
       <path d="M-1 -10Q-3 -17 -7 -19M1 -10Q3 -17 7 -19" fill="none" stroke="#2b1a14" strokeWidth="0.7" />
       <circle cx="-7" cy="-19" r="1.1" fill="#2b1a14" />
       <circle cx="7" cy="-19" r="1.1" fill="#2b1a14" />
@@ -966,7 +999,9 @@ function animateNature(svg: SVGSVGElement, catRef: CatRef) {
             }
           });
           const at = best < Infinity ? screenOf(flies[hunt.fly]) : null;
-          if (at) {
+          if (at && api?.hunt) {
+            if (api.hunt(at.x, at.y)) hunt.phase = 'lib';
+          } else if (at) {
             hunt.phase = 'stalk';
             hunt.t = 0;
             const x = catX(at.x) ?? brain.w.x;
@@ -1012,9 +1047,8 @@ function animateNature(svg: SVGSVGElement, catRef: CatRef) {
         const b = flies[hunt.fly];
         const at = screenOf(b);
         if (brain.name === 'STALK' || brain.name === 'AIM') {
-          if (at && !b.dead) {
-            brain.enter('IDLE', {});
-          } else brain.enter('IDLE', {});
+          if (at && !b.dead) api?.hunt?.(at.x, at.y);
+          else brain.enter('IDLE', {});
         } else if (brain.name === 'JUMP') {
           if (brain.sd.phase === 'air' && at && !b.dead && Math.hypot(at.x - headPx.x, at.y - headPx.y) < 75) startle(b);
         } else if (brain.name !== 'LAND') {
@@ -1359,7 +1393,7 @@ export default function InteractivePixelCat({ height, messages, className = '', 
       const now = performance.now();
       const dt = Math.min(0.05, (now - view.last) / 1000);
       view.last = now;
-      if (!source || !scale || !brain || cat.hidden) {
+      if (!source || !scale || !brain || cat.getState()?.hidden) {
         cat3d.clear();
         return;
       }
@@ -1704,6 +1738,25 @@ export default function InteractivePixelCat({ height, messages, className = '', 
           style={{ left: -90, width: 'calc(100% + 180px)' }}
         />
       </div>
+      {/* Color grading sore: sorotan hangat, bayangan kebiruan, dan vinyet.
+          Tepi atas dan bawah dikecualikan agar tetap menyatu dengan section lain. */}
+      {([
+        ['soft-light', 'linear-gradient(225deg, rgba(255,170,70,0.75) 0%, rgba(255,190,120,0.2) 45%, rgba(20,80,120,0.65) 100%)'],
+        ['multiply', 'radial-gradient(ellipse 95% 100% at 65% 55%, transparent 55%, rgba(110,70,90,0.35) 100%)'],
+        ['screen', 'radial-gradient(circle at 74% 48%, rgba(255,190,110,0.22), transparent 38%)'],
+      ] as const).map(([blend, background]) => (
+        <div
+          key={blend}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[6]"
+          style={{
+            background,
+            mixBlendMode: blend,
+            maskImage: 'linear-gradient(to bottom, transparent 4%, #000 38%, #000 88%, transparent 100%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, transparent 4%, #000 38%, #000 88%, transparent 100%)',
+          }}
+        />
+      ))}
       {/* Tepi atas: memudar dari warna section di atasnya */}
       <div
         aria-hidden="true"

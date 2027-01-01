@@ -762,8 +762,25 @@ function useBookFonts() {
 }
 
 // ---------- Tekstur buku (dibuat dengan SVG, tanpa file gambar) ----------
-const grain = (frequency: number, opacity: number) =>
-  `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='${frequency}' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='${opacity}'/%3E%3C/svg%3E")`;
+// butiran kertas/kulit digambar sekali ke canvas: jauh lebih ringan daripada filter SVG saat animasi
+const grain = (frequency: number, opacity: number) => {
+  const size = 180;
+  const cells = Math.max(2, Math.round(size * Math.min(1, frequency)));
+  const noise = document.createElement('canvas');
+  noise.width = noise.height = cells;
+  const source = noise.getContext('2d')!;
+  const picture = source.createImageData(cells, cells);
+  for (let i = 0; i < picture.data.length; i += 4) {
+    const tone = 128 + (Math.random() - 0.5) * 190;
+    picture.data[i] = picture.data[i + 1] = picture.data[i + 2] = tone;
+    picture.data[i + 3] = Math.random() * opacity * 150;
+  }
+  source.putImageData(picture, 0, 0);
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = size;
+  tile.getContext('2d')!.drawImage(noise, 0, 0, size, size);
+  return `url("${tile.toDataURL()}")`;
+};
 
 const PAPER = `${grain(0.8, 0.16)}, linear-gradient(#fdf8ea, #f6eed8)`;
 const LEATHER = `${grain(0.55, 0.45)}, linear-gradient(135deg, #1e2a6b, #0d1238 60%, #19235c)`;
@@ -774,21 +791,40 @@ const COVER_EDGE_FLAT = pageEdges('180deg');
 const PAGE_TURN = { duration: 0.95, ease: [0.45, 0.05, 0.25, 1] } as const;
 
 // Satu halaman kertas. side menentukan arah bayangan lipatan tengah buku
-function Paper({ side, number, children }: { side: 'left' | 'right'; number?: number; children?: React.ReactNode }) {
+// mengecilkan isi sedikit demi sedikit sampai muat; hiasan disembunyikan jika ruangnya sempit
+function fitPage(body: HTMLElement, start = 1) {
+  const content = body.firstElementChild as HTMLElement | null;
+  if (!content) return start;
+  let zoom = start;
+  content.style.zoom = String(zoom);
+  while (body.scrollHeight > body.clientHeight + 1 && zoom > 0.72) {
+    zoom -= 0.02;
+    content.style.zoom = String(zoom);
+  }
+  content.querySelectorAll<HTMLElement>('[data-ornament]').forEach((ornament) => {
+    ornament.style.visibility = ornament.clientHeight < 48 ? 'hidden' : 'visible';
+  });
+  return zoom;
+}
+
+function Paper({
+  side,
+  number,
+  scale = 1,
+  children,
+}: {
+  side: 'left' | 'right';
+  number?: number;
+  scale?: number; // ukuran huruf bersama untuk semua halaman bab
+  children?: React.ReactNode;
+}) {
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  // jika isi lebih tinggi dari halaman, huruf diperkecil sedikit demi sedikit sampai muat
   useLayoutEffect(() => {
     const body = bodyRef.current;
-    const content = body?.firstElementChild as HTMLElement | null;
-    if (!body || !content) return;
+    if (!body) return;
     const fit = () => {
-      let zoom = 1;
-      content.style.zoom = '1';
-      while (body.scrollHeight > body.clientHeight + 1 && zoom > 0.72) {
-        zoom -= 0.03;
-        content.style.zoom = String(zoom);
-      }
+      fitPage(body, scale);
     };
     fit();
     const observer = new ResizeObserver(fit);
@@ -804,7 +840,7 @@ function Paper({ side, number, children }: { side: 'left' | 'right'; number?: nu
       }`}
       style={{ backgroundImage: PAPER, fontFamily: BODY_FONT }}
     >
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-6 pb-3 pt-8 max-md:pr-14 sm:px-9">{children}</div>
+      <div ref={bodyRef} data-page-body className="min-h-0 flex-1 overflow-y-auto px-6 pb-3 pt-8 max-md:pr-14 sm:px-9">{children}</div>
       <p className={`shrink-0 px-8 pb-3 text-xs italic text-[#8a7a56] ${side === 'left' ? 'text-left' : 'text-right'}`}>
         {number ?? ''}
       </p>
@@ -924,7 +960,7 @@ function FoldPage({
   duration,
   delay = 0,
   order,
-  bands = 10,
+  bands = 6,
   className,
   onDone,
 }: {
@@ -1081,7 +1117,7 @@ function FoldPage({
         {front}
       </div>
       {/* gulungan kertas dan sisi belakangnya */}
-      <div className="absolute inset-0" style={{ filter: 'drop-shadow(0 6px 12px rgba(0,0,0,0.3))' }}>
+      <div className="absolute inset-0">
         {Array.from({ length: bands }, (_, i) => (
           <div
             key={i}
@@ -1159,17 +1195,17 @@ function useBookPages(edu: EducationData, story: SchoolStory, index: number, goT
 
     groups.forEach((group, part) => {
       chapterPages.push(
-        <div className="flex min-h-full flex-col">
+        <div data-chapter className="flex min-h-full flex-col">
           {/* kepala halaman */}
-          <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#cdb67c] pb-2 text-[10px] uppercase tracking-[0.2em] text-[#8a7a56]">
-            <span className="truncate">{edu.school}</span>
+          <div className="mb-3 flex items-start justify-between gap-3 border-b border-[#cdb67c] pb-2 text-[10px] uppercase leading-relaxed tracking-[0.12em] text-[#8a7a56]">
+            <span className="min-w-0">{edu.school}</span>
             <span className="shrink-0">
               {t('Bab', 'Chapter')} {n + 1}
             </span>
           </div>
 
           {/* judul bab */}
-          <div className="mb-5 flex items-center gap-3">
+          <div className="mb-4 flex items-center gap-3">
             <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#cdb67c] bg-[#1e2a6b] text-[#f0d488] shadow-md">
               <ChapterIcon size={20} strokeWidth={1.8} />
             </span>
@@ -1180,21 +1216,30 @@ function useBookPages(edu: EducationData, story: SchoolStory, index: number, goT
           </div>
 
           {/* isi: subjudul + paragraf */}
-          <div className="flex flex-1 flex-col justify-center gap-6 md:gap-8">
+          <div className="flex flex-col gap-4 sm:gap-5">
             {group.map((i) => (
               <section key={chapter.paragraphs[i][0]}>
-                <h5 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase md:text-[13px] tracking-wider text-primary">
+                <h5 className="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
                   <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rotate-45 bg-[#b79b5a]" />
                   {chapter.points[i] && t(...chapter.points[i])}
                 </h5>
                 <p
                   lang={t('id', 'en')}
-                  className="border-l-2 border-[#e0cf9f] pl-3.5 text-left text-sm leading-7 md:text-base md:leading-8"
+                  className="border-l-2 border-[#e0cf9f] pl-3.5 text-left"
+                  // satu ukuran huruf untuk semua bab, mengikuti tinggi layar
+                  style={{ fontSize: 'clamp(13px, 2.15svh, 16px)', lineHeight: 1.75 }}
                 >
                   {t(...chapter.paragraphs[i])}
                 </p>
               </section>
             ))}
+          </div>
+
+          {/* hiasan penutup yang mengisi sisa ruang halaman */}
+          <div data-ornament aria-hidden="true" className="flex min-h-0 flex-1 items-center justify-center gap-3 text-[#b79b5a] opacity-60">
+            <span className="h-px w-14 bg-current" />
+            <ChapterIcon size={26} strokeWidth={1.4} />
+            <span className="h-px w-14 bg-current" />
           </div>
         </div>
       );
@@ -1267,11 +1312,31 @@ function useBookPages(edu: EducationData, story: SchoolStory, index: number, goT
       <p className="mb-4 text-xs uppercase tracking-[0.25em] text-[#8a7a56]">
         {t('Pelajaran berharga', 'Lesson learned')}
       </p>
-      {story.lesson[0] && <p className="text-xl italic leading-relaxed sm:text-2xl">“{t(...story.lesson)}”</p>}
+      {story.lesson[0] && (
+        <p className={`italic leading-relaxed ${t(...story.lesson).length > 110 ? 'text-base sm:text-lg' : 'text-xl sm:text-2xl'}`}>
+          “{t(...story.lesson)}”
+        </p>
+      )}
       <span aria-hidden="true" className="my-6 h-px w-24 bg-[#b79b5a]" />
       {edu.achievements && <p className="text-sm font-bold text-[#6b5520]">{edu.achievements}</p>}
     </div>
   );
+
+  // jumlah halaman ganjil: tambahkan halaman "Tamat" agar tidak ada halaman kosong di akhir
+  if (pages.length % 2 === 1) {
+    pages.push(
+      <div className="flex min-h-full flex-col items-center justify-center text-center">
+        <span aria-hidden="true" className="flex h-16 w-16 items-center justify-center rounded-full border border-[#b79b5a] text-[#8a7a56]">
+          <BookOpen size={30} strokeWidth={1.4} />
+        </span>
+        <h4 style={{ fontFamily: TITLE_FONT }} className="mt-5 text-2xl font-extrabold uppercase tracking-[0.3em]">{t('Tamat', 'The End')}</h4>
+        <span aria-hidden="true" className="my-5 h-px w-24 bg-[#b79b5a]" />
+        <p className="text-sm font-bold">{edu.school}</p>
+        <p className="mt-1 text-sm italic text-[#8a7a56]">{edu.year}</p>
+        <p className="mt-6 text-xs italic text-[#8a7a56]">{t('Terima kasih sudah membaca', 'Thank you for reading')}</p>
+      </div>
+    );
+  }
 
   return pages;
 }
@@ -1577,15 +1642,21 @@ function ClosingBook({
       }
 
       // ----- sampul: berat di awal, makin cepat, menghantam, lalu memantul -----
-      const fall = clamp01((time - FALL_AT) / (SLAM_AT - FALL_AT));
-      let angle = -180 + 180 * Math.pow(fall, 1.6);
+      // di HP sampul tegak di luar layar, jadi mulai lebih dekat dan lebih awal agar tidak ada jeda
+      const fallAt = wide ? FALL_AT : 0.16;
+      const openAngle = wide ? 180 : 98;
+      const fall = clamp01((time - fallAt) / (SLAM_AT - fallAt));
+      let angle = -openAngle + openAngle * Math.pow(fall, wide ? 1.6 : 1.35);
       const after = time - SLAM_AT;
       if (after > 0) {
         if (after < 0.2) angle = -11 * Math.sin((Math.PI * after) / 0.2);
         else if (after < 0.32) angle = -3 * Math.sin((Math.PI * (after - 0.2)) / 0.12);
         else angle = 0;
       }
-      if (coverRef.current) coverRef.current.style.transform = `rotateY(${angle}deg)`;
+      if (coverRef.current) {
+        coverRef.current.style.transform = `rotateY(${angle}deg)`;
+        coverRef.current.style.opacity = wide ? '1' : String(clamp01((time - fallAt) / 0.16));
+      }
       const lift = Math.abs(Math.sin((angle * Math.PI) / 180));
       if (coverShadeRef.current) coverShadeRef.current.style.opacity = String(lift * 0.55);
       // bayangan sampul yang jatuh di halaman bawahnya
@@ -1657,7 +1728,6 @@ function ClosingBook({
           <FoldPage
             key={i}
             order={i}
-            bands={6}
             className={`absolute inset-y-0 right-0 ${wide ? 'w-1/2' : 'w-full'}`}
             {...LEAVES[i]}
             // di HP lembar mulai dari setengah jalan agar tidak keluar layar
@@ -1673,7 +1743,7 @@ function ClosingBook({
       <div
         ref={coverRef}
         className="absolute inset-y-0 right-0"
-        style={{ width: wide ? '50%' : '100%', zIndex: 1, transformOrigin: 'left center', transformStyle: 'preserve-3d', transform: 'rotateY(-180deg)' }}
+        style={{ width: wide ? '50%' : '100%', zIndex: 1, transformOrigin: 'left center', transformStyle: 'preserve-3d', transform: 'rotateY(-180deg)', opacity: wide ? 1 : 0 }}
       >
         <div className="absolute inset-0" style={{ ...hidden, transform: `translateZ(${half}px)` }}>
           {cover}
@@ -1814,10 +1884,47 @@ function Book({
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  // ukur semua halaman bab lebih dulu, lalu pakai satu ukuran huruf terkecil untuk semuanya
+  const boxRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const language = t('id', 'en');
+  const isChapter = (node: React.ReactNode) => Boolean((node as any)?.props?.['data-chapter']);
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const measure = measureRef.current;
+    if (!box || !measure) return;
+    const fit = () => {
+      measure.style.width = `${wide ? box.offsetWidth / 2 : box.offsetWidth}px`;
+      measure.style.height = `${box.offsetHeight}px`;
+      let smallest = 1;
+      measure.querySelectorAll<HTMLElement>('[data-page-body]').forEach((body) => {
+        smallest = Math.min(smallest, fitPage(body));
+      });
+      setScale(smallest);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    document.fonts?.ready.then(fit);
+    return () => observer.disconnect();
+  }, [wide, edu.school, language]);
+
   const paper = (i: number, side: 'left' | 'right') => (
-    <Paper side={side} number={i < pages.length ? i + 1 : undefined}>
+    <Paper side={side} number={i < pages.length ? i + 1 : undefined} scale={isChapter(pages[i]) ? scale : 1}>
       {pages[i]}
     </Paper>
+  );
+
+  // sisi belakang lembar di HP: tulisan halaman depannya tampak samar menembus kertas
+  const showThrough = (i: number) => (
+    <div className="relative h-full w-full">
+      <Paper side="left" />
+      <div className="absolute inset-0" style={{ opacity: 0.24, transform: 'scaleX(-1)' }}>
+        {paper(i, 'right')}
+      </div>
+    </div>
   );
 
   // Halaman yang terlihat di bawah lembaran yang sedang dibalik
@@ -1833,7 +1940,10 @@ function Book({
     'flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-accent hover:text-dark disabled:opacity-25 disabled:hover:bg-white/15 disabled:hover:text-white';
 
   return (
-    <div onClick={(e) => e.stopPropagation()} className="flex w-full max-w-5xl flex-col items-center gap-4">
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className="flex w-full max-w-5xl flex-col items-center gap-4 [--book-h:min(calc(100svh_-_140px),620px)] md:[--book-h:min(calc(100svh_-_108px),620px)]"
+    >
       {/* Buku: saat tertutup digeser agar tetap di tengah, lalu bergeser ketika dibuka */}
       <motion.div
         initial={{ opacity: 0, y: 220, rotateX: 45, scale: 0.6, x: wide ? '-25%' : '0%' }}
@@ -1846,11 +1956,24 @@ function Book({
         onPanEnd={(_: Event, info: { offset: { x: number } }) => {
           if (Math.abs(info.offset.x) > 50) flip(info.offset.x < 0 ? 1 : -1);
         }}
-        className="relative h-[min(74svh,620px)] w-full"
+        className="relative h-[var(--book-h)] w-full"
         // lebar mengikuti tinggi agar tiap halaman berbanding 0,7 seperti buku asli
-        style={{ maxWidth: `calc(min(74svh, 620px) * ${wide ? 1.4 : 0.69})`, transformPerspective: 1800, touchAction: 'pan-y' }}
+        style={{ maxWidth: `calc(var(--book-h) * ${wide ? 1.4 : 0.69})`, transformPerspective: 1800, touchAction: 'pan-y' }}
       >
-        <div className="relative h-full w-full" style={{ perspective: 2200 }}>
+        <div ref={boxRef} className="relative h-full w-full" style={{ perspective: 2200 }}>
+          {/* halaman bayangan (tak terlihat) untuk menentukan ukuran huruf bersama */}
+          <div ref={measureRef} aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0">
+            {pages.map((node, i) =>
+              isChapter(node) ? (
+                <div key={i} className="absolute inset-0">
+                  <Paper side="right" number={i + 1}>
+                    {node}
+                  </Paper>
+                </div>
+              ) : null,
+            )}
+          </div>
+
           {/* lapisan buku terbuka (disembunyikan setelah sampul tertutup) */}
           <div className={`absolute inset-0 ${shut ? 'invisible' : ''}`}>
           {/* sampul belakang + tumpukan tepi kertas */}
@@ -1888,11 +2011,11 @@ function Book({
               wide={wide}
               cover={cover}
               // halaman di bawah lembar yang dibalik mundur, agar urutannya tetap benar
-              inside={wide ? paper(page - 2 * turnedBack, 'left') : <Paper side="left" />}
+              inside={wide ? paper(page - 2 * turnedBack, 'left') : showThrough(page)}
               leaves={Array.from({ length: turnedBack }, (_, k) =>
                 wide
                   ? { front: paper(page - 2 * k - 1, 'right'), back: paper(page - 2 * k, 'left') }
-                  : { front: paper(page - 1 - k, 'right'), back: <Paper side="left" /> },
+                  : { front: paper(page - 1 - k, 'right'), back: showThrough(page - 1 - k) },
               )}
               onSlam={() => setShut(true)}
               onDone={onClosed}
@@ -1908,7 +2031,7 @@ function Book({
               to={turn === 1 ? 1 : 0}
               duration={1.05}
               front={paper(turn === 1 ? (wide ? page + 1 : page) : page - 1, 'right')}
-              back={wide ? paper(turn === 1 ? page + 2 : page, 'left') : <Paper side="left" />}
+              back={wide ? paper(turn === 1 ? page + 2 : page, 'left') : showThrough(turn === 1 ? page : page - 1)}
               onDone={finishTurn}
             />
           )}
@@ -1995,7 +2118,7 @@ function StoryModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={requestClose}
-          className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden p-4 outline-none backdrop-blur-md"
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden px-4 pb-4 pt-16 outline-none md:p-4"
           style={{ background: 'radial-gradient(circle at center, rgba(60,42,20,0.88), rgba(5,5,12,0.95) 75%)' }}
         >
           <button
@@ -2005,7 +2128,7 @@ function StoryModal({
               requestClose();
             }}
             aria-label={t('Tutup', 'Close')}
-            className="absolute right-4 top-4 z-30 rounded-full bg-white/15 p-2 text-white transition-colors hover:bg-white/30"
+            className="absolute right-4 top-3 z-30 rounded-full md:top-4 bg-white/15 p-2 text-white transition-colors hover:bg-white/30"
           >
             <X size={22} />
           </button>
