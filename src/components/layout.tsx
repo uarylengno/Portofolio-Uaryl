@@ -3,13 +3,12 @@
 // ============================================================
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, MotionConfig } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig, useScroll, useSpring } from 'motion/react';
 import { Menu, X, Globe, UserCog, Moon, Sun, ArrowUp } from 'lucide-react';
 
 import { APP_CONFIG } from '../appConfig';
 import { APP_CONFIG_EN } from '../appConfigEn';
 import { useLanguage } from '../contexts/LanguageContext';
-import { createMask } from './FlyingRocket';
 
 // ============================================================
 // ANIMASI TAMBAHAN (CSS)
@@ -184,6 +183,10 @@ export function Navbar({
   const [hovered, setHovered] = useState<string | null>(null);
   const { language, setLanguage, t } = useLanguage();
 
+  // Garis progres scroll di bawah navbar
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 25 });
+
   // Pantau scroll: ubah tampilan navbar & tandai menu yang aktif
   useEffect(() => {
     const handleScroll = () => {
@@ -305,6 +308,12 @@ export function Navbar({
           </div>
         </div>
 
+        {/* Garis progres */}
+        <motion.div
+          aria-hidden="true"
+          style={{ scaleX: progress }}
+          className="absolute bottom-0 left-0 h-1 w-full origin-left bg-gradient-to-r from-primary via-accent to-primary"
+        />
       </motion.nav>
 
       {/* ---------- Menu Mobile (layar penuh, terbuka melingkar) ---------- */}
@@ -386,7 +395,7 @@ export function Navbar({
 }
 
 // ============================================================
-// ROKET MELINTAS (tembus dari Contact Me ke footer)
+// ROKET MELINTAS (footer)
 // ============================================================
 let crashPlayed = false; // adegan tabrakan hanya sekali tiap halaman dibuka
 
@@ -406,10 +415,6 @@ function RocketFlyby() {
     const footer = wrap?.parentElement;
     if (!wrap || !canvas || !rocket || !ctx || !svg || !footer) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    // Area terbang diperluas ke atas sampai menutupi section Contact Me
-    const contact = document.getElementById('contact');
-    let seam = 0; // posisi batas Contact Me dengan footer
 
     // Gambar roket (tanpa api) untuk dipotong menjadi serpihan
     const clone = svg.cloneNode(true) as SVGSVGElement;
@@ -491,15 +496,9 @@ function RocketFlyby() {
     };
 
     const launch = () => {
-      if (seam > 0) {
-        // Dari atas ke bawah atau sebaliknya, supaya selalu melewati kedua halaman
-        const down = Math.random() < 0.5;
-        route = [edge(down ? 2 : 3), { x: rand(0.2, 0.8) * w, y: seam + rand(-150, 150) }, edge(down ? 3 : 2)];
-      } else {
-        const from = Math.floor(Math.random() * 4);
-        const to = (from + 1 + Math.floor(Math.random() * 3)) % 4;
-        route = [edge(from), { x: rand(0.2, 0.8) * w, y: rand(0.1, 0.9) * h }, edge(to)];
-      }
+      const from = Math.floor(Math.random() * 4);
+      const to = (from + 1 + Math.floor(Math.random() * 3)) % 4;
+      route = [edge(from), { x: rand(0.2, 0.8) * w, y: rand(0.1, 0.9) * h }, edge(to)];
       duration = rand(4, 6.5);
       time = 0;
       flying = true;
@@ -513,7 +512,7 @@ function RocketFlyby() {
       rocket.style.opacity = '0';
       footer.style.cursor = '';
       blast = 0;
-      wait = rand(15, 25); // jeda (detik) sebelum roket melintas lagi
+      wait = 1;
 
       const cos = Math.cos(pos.angle), sin = Math.sin(pos.angle);
       const flip = cos < 0 ? -1 : 1;
@@ -1044,7 +1043,7 @@ function RocketFlyby() {
       return {
         x: pathX(wreck),
         power: enter * Math.max(0, 1 - leave),
-        H: (h - seam) * 0.76, // tinggi footer saja, tidak naik ke Contact Me
+        H: h * 0.88,
         wide: Math.min(130, w * 0.28) * (1 + Math.sin(wreck * 2.4) * 0.07),
       };
     };
@@ -1279,7 +1278,7 @@ function RocketFlyby() {
         l.x += l.vx * dt;
         l.y += l.vy * dt;
         l.rot += l.spin * dt;
-        const floor = h - 6 - l.fh * 0.2;
+        const floor = h - 6 - l.fh * 0.2 - l.level * 22; // tumpukan tidak rata
         if (l.caught < 0 && wreck < FLING && l.y > floor) { // memantul lalu diam
           l.y = floor;
           l.vy *= -0.35;
@@ -1338,12 +1337,7 @@ function RocketFlyby() {
       ctx.restore();
     };
 
-    const mask = createMask(wrap, () => [contact, footer]);
-
     const tick = (now: number) => {
-      // Saat melintas biasa roket ada di belakang objek; saat adegan tabrakan tidak
-      if (wreck < 0 && !crashing) mask.apply([{ l: 0, t: 0, r: w, b: h }], now);
-      else mask.clear();
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       blast += dt;
@@ -1388,7 +1382,7 @@ function RocketFlyby() {
           shatter();
         } else if (u >= 1) {
           flying = false;
-          wait = rand(15, 25); // jeda (detik) sebelum roket melintas lagi
+          wait = 1.2;
           rocket.style.opacity = '0';
           footer.style.cursor = '';
         }
@@ -1396,8 +1390,8 @@ function RocketFlyby() {
         if (!astro) wait -= dt;
         if (wait <= 0 && pieces.length && wreck < 0) {
           shards = [];
-          if (!crashPlayed && nameVisible()) {
-            startCrash(); // adegan tabrakan menunggu sampai nama terlihat
+          if (!crashPlayed) {
+            if (nameVisible()) startCrash(); // tunggu sampai nama terlihat
           } else {
             launch();
             pos.x = route[0].x;
@@ -1514,7 +1508,7 @@ function RocketFlyby() {
           const u = 0.6 + Math.sin((wreck - a.caught) * 1.3) * 0.14;
           const r = radius(tw.wide, u) * 1.2;
           // Parasut ringan: terseret angin lebih dulu, plus hentakan turbulensi
-          const tx = axis(tw.x, u) + Math.cos(a.th) * r + Math.sin(wreck * 7.3) * 7;
+          const tx = Math.min(w - size * 0.4, Math.max(size * 0.4, axis(tw.x, u) + Math.cos(a.th) * r + Math.sin(wreck * 7.3) * 7));
           const ty = h - 8 - u * tw.H + Math.sin(a.th) * r * 0.25 + Math.sin(wreck * 5.1) * 6;
           a.cvx += ((tx - a.cx) * (4 + 20 * grip) - a.cvx * 5) * dt;
           a.cvy += ((ty - a.cy) * (4 + 20 * grip) - a.cvy * 5) * dt;
@@ -1523,7 +1517,7 @@ function RocketFlyby() {
           // Astronot menggantung di tali: kena gravitasi dan terlempar ke luar pusaran
           a.vx += ((a.cx - axis(tw.x, u)) * 5 * grip - a.vx * 1.6) * dt;
           a.vy += (520 - a.vy * 1.6) * dt;
-          a.x += a.vx * dt;
+          a.x = Math.min(w - size * 0.25, Math.max(size * 0.25, a.x + a.vx * dt));
           a.y += a.vy * dt;
           const rope = size * 0.42;
           const dx = a.x - a.cx, dy = a.y - a.cy;
@@ -1677,18 +1671,16 @@ function RocketFlyby() {
       return Math.hypot(e.clientX - area.left - astro.x, e.clientY - area.top - astro.y) < Math.max(30, size * 0.3);
     };
     const onDown = (e: PointerEvent) => {
-      if ((e.target as Element).closest('a, button, input, textarea, label')) return;
+      if ((e.target as Element).closest('a, button')) return;
       if (astro && onAstro(e)) astro.help = 0;
       else if (isHit(e)) explode();
     };
     const onMove = (e: PointerEvent) => {
-      (e.currentTarget as HTMLElement).style.cursor = onAstro(e) ? 'pointer' : isHit(e) ? 'crosshair' : '';
+      footer.style.cursor = onAstro(e) ? 'pointer' : isHit(e) ? 'crosshair' : '';
     };
 
     const resize = () => {
-      const dpr = window.devicePixelRatio || 1;
-      seam = contact ? Math.max(0, footer.getBoundingClientRect().top - contact.getBoundingClientRect().top) : 0;
-      wrap.style.top = `${-seam}px`;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2); // dibatasi agar ringan di HP
       w = wrap.clientWidth;
       h = wrap.clientHeight;
       size = w < 640 ? 80 : 120; // ukuran roket
@@ -1704,7 +1696,6 @@ function RocketFlyby() {
       if (wreck >= 0) restore();
     });
     sizer.observe(wrap);
-    if (contact) sizer.observe(contact);
     // Animasi hanya berjalan saat footer terlihat (hemat baterai)
     const viewer = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(frame);
@@ -1714,21 +1705,16 @@ function RocketFlyby() {
       }
     });
     viewer.observe(wrap);
-    const areas = contact ? [footer, contact] : [footer];
-    areas.forEach((el) => {
-      el.addEventListener('pointerdown', onDown);
-      el.addEventListener('pointermove', onMove);
-    });
+    footer.addEventListener('pointerdown', onDown);
+    footer.addEventListener('pointermove', onMove);
 
     return () => {
       cancelAnimationFrame(frame);
       sizer.disconnect();
       viewer.disconnect();
-      areas.forEach((el) => {
-        el.removeEventListener('pointerdown', onDown);
-        el.removeEventListener('pointermove', onMove);
-        el.style.cursor = '';
-      });
+      footer.removeEventListener('pointerdown', onDown);
+      footer.removeEventListener('pointermove', onMove);
+      footer.style.cursor = '';
       hidden.forEach((el) => (el.style.visibility = ''));
       if (crashing) crashPlayed = false;
       setPopup(false);
@@ -1874,7 +1860,7 @@ export function Footer() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <footer className="bg-dark text-surface-white py-16 px-6 relative overflow-x-clip">
+      <footer className="bg-dark text-surface-white py-16 px-6 relative overflow-hidden">
         <style>{FX_CSS}</style>
 
         {/* ---------- Roket melintas ---------- */}
@@ -1953,12 +1939,17 @@ export function Footer() {
           <motion.button
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             aria-label={t('Kembali ke atas', 'Back to top')}
-            animate={{ y: [0, -7, 0] }}
-            transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
             whileHover={{ scale: 1.15 }}
+            whileTap={{ scale: 0.9 }}
             className="shrink-0 p-3 rounded-full bg-accent text-dark shadow-lg"
           >
-            <ArrowUp size={18} />
+            <motion.span
+              className="block"
+              animate={{ y: [0, -4, 0] }}
+              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+            >
+              <ArrowUp size={18} />
+            </motion.span>
           </motion.button>
         </div>
       </footer>
