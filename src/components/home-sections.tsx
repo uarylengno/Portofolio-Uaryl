@@ -31,7 +31,6 @@ import { APP_CONFIG } from '../appConfig';
 import { APP_CONFIG_EN } from '../appConfigEn';
 import { useLanguage } from '../contexts/LanguageContext';
 import { ImageWithFallback } from './ImageWithFallback';
-import FlyingRocket from './FlyingRocket';
 
 const InteractivePixelCat = lazy(() => import('./InteractivePixelCat'));
 const BeachBackground = lazy(() => import('./BeachBackground'));
@@ -1051,8 +1050,6 @@ export function Designs() {
       {/* Cahaya warna di latar belakang */}
       <div className="designs-glow-blue absolute -top-32 -left-32 w-96 h-96 bg-primary rounded-full blur-3xl opacity-40"></div>
       <div className="designs-glow-neon absolute -bottom-32 -right-32 w-96 h-96 bg-accent rounded-full blur-3xl opacity-20"></div>
-
-      <FlyingRocket />
 
       <div className="relative max-w-7xl mx-auto">
         {/* ---------- Judul & deskripsi ---------- */}

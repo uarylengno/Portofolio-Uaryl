@@ -9,7 +9,7 @@ import { Menu, X, Globe, UserCog, Moon, Sun, ArrowUp } from 'lucide-react';
 import { APP_CONFIG } from '../appConfig';
 import { APP_CONFIG_EN } from '../appConfigEn';
 import { useLanguage } from '../contexts/LanguageContext';
-import FlyingRocket, { createMask } from './FlyingRocket';
+import { createMask } from './FlyingRocket';
 
 // ============================================================
 // ANIMASI TAMBAHAN (CSS)
@@ -171,13 +171,6 @@ function MoreMenu({
 // ============================================================
 // NAVBAR
 // ============================================================
-// Halaman yang dilintasi roket (#awards = Certificates).
-// Contact Me dan footer dilintasi roket milik footer.
-const ROCKET_SECTIONS = [
-  '.hero-section', '#about', '#projects', '#experience', '#education',
-  '#designs', '#skills', '#awards', '#services',
-];
-
 export function Navbar({
   theme,
   onToggleTheme,
@@ -235,7 +228,6 @@ export function Navbar({
   return (
     <MotionConfig reducedMotion="user">
       <style>{FX_CSS}</style>
-      <FlyingRocket sections={ROCKET_SECTIONS} />
       <motion.nav
         initial={{ y: -100 }}
         animate={{ y: 0 }}

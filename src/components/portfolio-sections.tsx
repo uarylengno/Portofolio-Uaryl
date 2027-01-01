@@ -31,7 +31,6 @@ import { APP_CONFIG } from '../appConfig';
 import { APP_CONFIG_EN } from '../appConfigEn';
 import { useLanguage } from '../contexts/LanguageContext';
 import { ImageWithFallback } from './ImageWithFallback';
-import FlyingRocket from './FlyingRocket';
 
 // ============================================================
 // TIPE DATA & KONSTANTA
@@ -2082,8 +2081,6 @@ export function Services() {
           backgroundSize: '36px 36px',
         }}
       />
-      <FlyingRocket />
-
       <div className="relative mx-auto max-w-5xl">
         <motion.h2
           initial={{ opacity: 0, y: 24 }}
