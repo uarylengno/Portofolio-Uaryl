@@ -1588,6 +1588,26 @@ function Explosion({ rank }: { rank: string }) {
 }
 
 // Popup detail sertifikat (muncul saat kartu sertifikat diklik)
+// Tombol Tab hanya berputar di dalam popup yang sedang terbuka
+function useFocusTrap(ref: { current: HTMLElement | null }, active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !ref.current) return;
+      const items = Array.from(
+        ref.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input, textarea, [tabindex]:not([tabindex="-1"])'),
+      ).filter((item) => item.getClientRects().length > 0);
+      e.preventDefault();
+      if (!items.length) return;
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const next = at < 0 ? 0 : (at + (e.shiftKey ? -1 : 1) + items.length) % items.length;
+      items[next].focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
+}
+
 function CertificateModal({
   cert,
   onClose,
@@ -1598,6 +1618,7 @@ function CertificateModal({
   const reduceMotion = useReducedMotion();
   const [skipped, setSkipped] = useState(false); // pengunjung menekan "Lewati"
   const [revealed, setRevealed] = useState(false); // popup sudah muncul
+  const [brokenImage, setBrokenImage] = useState<string | null>(null); // gambar yang gagal dimuat
   // Perayaan hanya untuk sertifikat yang punya peringkat
   const celebrate = !reduceMotion && !skipped && Boolean(cert?.rank);
   const { t } = useLanguage();
@@ -1619,6 +1640,22 @@ function CertificateModal({
     return () => window.clearTimeout(timer);
   }, [cert, celebrate, reveal]);
 
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(overlayRef, Boolean(cert));
+
+  // Kunci scroll halaman, pindahkan fokus ke popup, lalu kembalikan ke kartu
+  useEffect(() => {
+    if (!cert) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    overlayRef.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      opener?.focus({ preventScroll: true });
+    };
+  }, [cert]);
+
   // Tombol Escape menutup popup
   useEffect(() => {
     if (!cert) return;
@@ -1632,11 +1669,13 @@ function CertificateModal({
       {cert && (
         // Latar gelap: klik di luar popup untuk menutup
         <motion.div
+          ref={overlayRef}
+          tabIndex={-1}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/95 cursor-pointer overflow-hidden"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/95 cursor-pointer overflow-hidden outline-none [overflow-wrap:anywhere]"
         >
           {celebrate && <Suspense label={t('DAN PEMENANGNYA...', 'AND THE WINNER IS...')} />}
 
@@ -1678,7 +1717,7 @@ function CertificateModal({
             </motion.button>
 
             {/* Gambar sertifikat */}
-            {cert.image ? (
+            {cert.image && cert.image !== brokenImage ? (
               <div className="h-[38svh] sm:h-[55vh] min-h-0 bg-gray-100 flex items-center justify-center">
                 <motion.img
                   initial={{ scale: 1.25, filter: 'blur(14px)' }}
@@ -1686,6 +1725,7 @@ function CertificateModal({
                   transition={{ duration: 0.7, delay: reveal + 0.2 }}
                   src={cert.image}
                   alt={cert.title}
+                  onError={() => setBrokenImage(cert.image!)}
                   className="max-w-full max-h-full object-contain"
                 />
               </div>
@@ -1708,7 +1748,7 @@ function CertificateModal({
                   {cert.rank}
                 </div>
               )}
-              <h3 className="break-words text-xl sm:text-2xl md:text-3xl font-black text-dark tracking-tight mb-2">
+              <h3 className="[overflow-wrap:anywhere] text-xl sm:text-2xl md:text-3xl font-black text-dark tracking-tight mb-2">
                 {cert.competition || cert.title}
               </h3>
               <p className="text-muted font-medium text-lg">
@@ -1758,7 +1798,7 @@ export function Certificates() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <section id="awards" className="relative py-14 md:py-32 px-5 md:px-6 bg-dark text-surface-white overflow-hidden">
+      <section id="awards" className="relative py-14 md:py-32 px-5 md:px-6 bg-dark text-surface-white overflow-hidden [overflow-wrap:anywhere]">
         {/* Cahaya latar yang bergerak */}
         <motion.div
           aria-hidden="true"
@@ -2159,10 +2199,11 @@ function ServiceBoard({
                   />
                 ))}
               </svg>
-              <div className="relative min-h-0 flex-1 overflow-hidden bg-white" style={{ borderRadius: fluid(11) }}>
+              <div className="relative min-h-0 flex-1 overflow-hidden bg-sky-100" style={{ borderRadius: fluid(11) }}>
                 <img
                   src={art}
                   alt=""
+                  onError={(e) => (e.currentTarget.style.visibility = 'hidden')}
                   loading="lazy"
                   decoding="async"
                   className="absolute inset-0 h-full w-full object-cover"
@@ -2304,7 +2345,7 @@ export function Services() {
     <section
       id="services"
       aria-labelledby="services-heading"
-      className="relative isolate overflow-hidden bg-background px-4 py-14 text-dark sm:px-6 md:py-28"
+      className="relative isolate overflow-hidden bg-background px-4 py-14 text-dark [overflow-wrap:anywhere] sm:px-6 md:py-28"
     >
       <div
         aria-hidden="true"
@@ -2578,7 +2619,7 @@ export function ContactSection() {
     <MotionConfig reducedMotion="user">
       <section
         id="contact"
-        className="relative isolate overflow-hidden bg-primary px-5 py-14 text-surface-white md:px-6 md:py-32"
+        className="relative isolate overflow-hidden bg-primary px-5 py-14 text-surface-white [overflow-wrap:anywhere] md:px-6 md:py-32"
       >
         <ContactBackground />
 

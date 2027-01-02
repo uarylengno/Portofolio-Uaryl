@@ -72,7 +72,7 @@ export function Skills() {
   ];
 
   return (
-    <section id="skills" className="py-14 md:py-32 px-5 md:px-6 bg-dark text-surface-white">
+    <section id="skills" className="py-14 md:py-32 px-5 md:px-6 bg-dark text-surface-white [overflow-wrap:anywhere]">
       <div className="max-w-7xl mx-auto">
         {/* Judul & deskripsi section */}
         <div className="mb-10 text-center md:mb-20">
@@ -235,6 +235,26 @@ function playFolderSound(kind: 'paper' | 'stamp') {
 }
 
 const FOLDER_PAPER = 'linear-gradient(#fffdf6, #f6f0df)';
+
+// Tombol Tab hanya berputar di dalam popup yang sedang terbuka
+function useFocusTrap(ref: { current: HTMLElement | null }, active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !ref.current) return;
+      const items = Array.from(
+        ref.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input, textarea, [tabindex]:not([tabindex="-1"])'),
+      ).filter((item) => item.getClientRects().length > 0);
+      e.preventDefault();
+      if (!items.length) return;
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const next = at < 0 ? 0 : (at + (e.shiftKey ? -1 : 1) + items.length) % items.length;
+      items[next].focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
+}
 
 function ExperienceModal({
   exp,
@@ -460,6 +480,9 @@ function ExperienceModal({
     };
   }, []);
 
+  const trapRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(trapRef, true);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', onKey);
@@ -470,10 +493,11 @@ function ExperienceModal({
 
   return createPortal(
     <div
+      ref={trapRef}
       role="dialog"
       aria-modal="true"
       aria-label={exp.role}
-      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden px-4 pb-4 pt-16 md:p-6"
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden px-4 pb-4 pt-16 [overflow-wrap:anywhere] md:p-6"
       style={{ perspective: 1400 }}
       onClick={close}
     >
@@ -505,7 +529,7 @@ function ExperienceModal({
             <p data-reveal className="mb-3 border-b-2 border-dashed border-[#d6c492] pb-3 text-[11px] font-black uppercase tracking-[0.25em] text-[#8a7a56]">
               {t('Berkas pengalaman', 'Experience file')} · No. {number}
             </p>
-            <h3 data-reveal className="break-words text-2xl font-black leading-tight tracking-tight md:text-3xl">{exp.role}</h3>
+            <h3 data-reveal className="[overflow-wrap:anywhere] text-2xl font-black leading-tight tracking-tight md:text-3xl">{exp.role}</h3>
             <div className="mb-5 mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
               <p data-reveal className="font-bold text-primary">{exp.company}</p>
               <span
@@ -722,7 +746,7 @@ function ExperienceCard({
 
           <div className="relative mb-4 flex flex-col gap-4">
             <div className="pr-14 md:pr-16">
-              <h4 className={`break-words text-xl font-black tracking-tight sm:text-2xl ${theme.title}`}>{exp.role}</h4>
+              <h4 className={`[overflow-wrap:anywhere] text-xl font-black tracking-tight sm:text-2xl ${theme.title}`}>{exp.role}</h4>
               <p className={`mt-1 font-bold ${theme.company}`}>{exp.company}</p>
             </div>
             {/* Tahun muncul seperti dicap */}
@@ -788,7 +812,7 @@ export function Experience() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <section id="experience" className="relative isolate overflow-hidden py-14 md:py-32 px-5 md:px-6 bg-primary">
+    <section id="experience" className="relative isolate overflow-hidden py-14 md:py-32 px-5 md:px-6 bg-primary [overflow-wrap:anywhere]">
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute -left-32 top-1/4 h-80 w-80 rounded-full bg-accent/20 blur-3xl"
@@ -1759,7 +1783,7 @@ function useBookPages(edu: EducationData, story: SchoolStory, index: number, goT
     <div className="flex min-h-full flex-col items-center justify-center text-center">
       <BookLogo edu={edu} index={index} />
       <p className="mb-2 mt-5 text-sm italic text-[#8a7a56]">{edu.year || '-'}</p>
-      <h3 style={{ fontFamily: TITLE_FONT }} className="break-words text-xl font-extrabold leading-snug sm:text-2xl">{edu.school}</h3>
+      <h3 style={{ fontFamily: TITLE_FONT }} className="[overflow-wrap:anywhere] text-xl font-extrabold leading-snug sm:text-2xl">{edu.school}</h3>
       {edu.major && <p className="mt-1 font-bold text-primary">{edu.major}</p>}
       <span aria-hidden="true" className="my-5 h-px w-24 bg-[#b79b5a]" />
       <p className="text-lg italic">{t(...story.headline)}</p>
@@ -2369,8 +2393,16 @@ function Book({
   const turnedBack = Math.min(LEAVES.length, page / step);
   const canPrev = page > 0;
 
+  // tekanan selagi halaman masih membalik disimpan, lalu dijalankan lebih cepat sesudahnya
+  const queued = useRef<1 | -1 | null>(null);
+  const [quick, setQuick] = useState(false);
+
   const flip = (direction: 1 | -1) => {
-    if (!opened || closing || turn !== null) return;
+    if (!opened || closing) return;
+    if (turn !== null) {
+      queued.current = direction;
+      return;
+    }
     if ((direction === 1 && !canNext) || (direction === -1 && !canPrev)) return;
     if (reduceMotion) setCurrent(page + direction * step);
     else setTurn(direction);
@@ -2381,6 +2413,14 @@ function Book({
     setCurrent(page + turn * step);
     setTurn(null);
   };
+
+  useEffect(() => {
+    if (turn !== null) return;
+    const next = queued.current;
+    queued.current = null;
+    setQuick(next !== null);
+    if (next !== null) flip(next);
+  }, [turn]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -2537,7 +2577,7 @@ function Book({
               className={`absolute inset-y-0 right-0 z-20 ${wide ? 'w-1/2' : 'w-full'}`}
               from={turn === 1 ? 0 : 1}
               to={turn === 1 ? 1 : 0}
-              duration={1.05}
+              duration={quick ? 0.5 : 1.05}
               front={paper(turn === 1 ? (wide ? page + 1 : page) : page - 1, 'right')}
               back={wide ? paper(turn === 1 ? page + 2 : page, 'left') : showThrough(turn === 1 ? page : page - 1)}
               onDone={finishTurn}
@@ -2590,6 +2630,7 @@ function StoryModal({
   const isOpen = openIndex !== null;
   const dialogRef = useRef<HTMLDivElement>(null);
   useBookFonts();
+  useFocusTrap(dialogRef, isOpen);
   const [closing, setClosing] = useState(false);
 
   // tombol silang / Esc / klik latar: tutup buku dulu, baru popup menghilang
@@ -2626,7 +2667,7 @@ function StoryModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={requestClose}
-          className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden px-4 pb-4 pt-16 outline-none md:p-4 [@media(max-height:499px)]:!p-2"
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden px-4 pb-4 pt-16 outline-none [overflow-wrap:anywhere] md:p-4 [@media(max-height:499px)]:!p-2"
           style={{ background: 'radial-gradient(circle at center, rgba(48,34,17,0.965), rgba(5,5,12,0.99) 75%)' }}
         >
           <button
@@ -2735,13 +2776,13 @@ function EducationItem({
             <SchoolLogo src={edu.logo} name={edu.school} index={index} />
 
             <div className="min-w-0">
-              <h4 className="font-black text-lg sm:text-2xl md:text-3xl text-dark tracking-tight mb-2 break-words group-hover:text-primary transition-colors duration-300">
+              <h4 className="font-black text-lg sm:text-2xl md:text-3xl text-dark tracking-tight mb-2 [overflow-wrap:anywhere] group-hover:text-primary transition-colors duration-300">
                 {edu.school}
               </h4>
 
               {/* Jurusan (hanya tampil jika ada) */}
               {edu.major && (
-                <p className="text-base sm:text-xl text-primary font-bold mb-3 sm:mb-4 break-words">
+                <p className="text-base sm:text-xl text-primary font-bold mb-3 sm:mb-4 [overflow-wrap:anywhere]">
                   {edu.major}
                 </p>
               )}
@@ -2750,7 +2791,7 @@ function EducationItem({
               {edu.achievements && (
                 <motion.p
                   whileHover={{ scale: 1.02, x: 3 }}
-                  className="text-muted font-medium bg-surface-white inline-flex items-center gap-2 max-w-full break-words px-3 sm:px-4 py-2 rounded-2xl sm:rounded-full border border-gray-200 text-xs sm:text-sm shadow-xs group-hover:border-primary/20 transition-all duration-300"
+                  className="text-muted font-medium bg-surface-white inline-flex items-center gap-2 max-w-full [overflow-wrap:anywhere] px-3 sm:px-4 py-2 rounded-2xl sm:rounded-full border border-gray-200 text-xs sm:text-sm shadow-xs group-hover:border-primary/20 transition-all duration-300"
                 >
                   <Sparkles size={13} className="text-primary shrink-0" />
                   <span>{edu.achievements}</span>
@@ -2812,7 +2853,7 @@ export function Education() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <section id="education" className="relative isolate overflow-hidden py-14 md:py-32 px-4 sm:px-6 bg-surface-white border-t border-gray-100">
+    <section id="education" className="relative isolate overflow-hidden py-14 md:py-32 px-4 sm:px-6 bg-surface-white border-t border-gray-100 [overflow-wrap:anywhere]">
       {/* Background ambient orbs beranimasi */}
       <motion.div
         aria-hidden="true"

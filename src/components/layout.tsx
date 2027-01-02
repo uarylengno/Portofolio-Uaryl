@@ -3,7 +3,7 @@
 // ============================================================
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, MotionConfig, useScroll, useSpring } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Menu, X, Globe, UserCog, Moon, Sun, ArrowUp } from 'lucide-react';
 
 import { APP_CONFIG } from '../appConfig';
@@ -183,10 +183,6 @@ export function Navbar({
   const [hovered, setHovered] = useState<string | null>(null);
   const { language, setLanguage, t } = useLanguage();
 
-  // Garis progres scroll di bawah navbar
-  const { scrollYProgress } = useScroll();
-  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 25 });
-
   // Pantau scroll: ubah tampilan navbar & tandai menu yang aktif
   useEffect(() => {
     const handleScroll = () => {
@@ -308,12 +304,6 @@ export function Navbar({
           </div>
         </div>
 
-        {/* Garis progres */}
-        <motion.div
-          aria-hidden="true"
-          style={{ scaleX: progress }}
-          className="absolute bottom-0 left-0 h-1 w-full origin-left bg-gradient-to-r from-primary via-accent to-primary"
-        />
       </motion.nav>
 
       {/* ---------- Menu Mobile (layar penuh, terbuka melingkar) ---------- */}

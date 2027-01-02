@@ -718,7 +718,7 @@ const Palm: React.FC<{
               <path d={frond.rib} fill={i < 1 ? "#735a2c" : i < 2 ? "#77742c" : i < 10 ? "#5d7a26" : "#b9ae45"} />
               <path d={frond.veins} fill="none" stroke={i < 2 ? "#b9a45c" : i < 10 ? "#5c9440" : "#d8f27e"} strokeWidth="0.6" opacity="0.7" />
               <path d={frond.folds} fill="#06220a" opacity="0.3" />
-              <path d={frond.tips} fill="none" stroke="#b08a3c" strokeWidth="1.5" strokeLinecap="round" />
+              <path d={frond.tips} fill="none" stroke="#a8903c" strokeWidth="0.8" strokeLinecap="round" opacity="0.7" />
             </g>
           );
         })}
@@ -943,7 +943,25 @@ function shoreFoam(pts: number[][], seed: number, offset: number) {
   return d;
 }
 
+// gundukan: [tengah x, kaki y, setengah lebar, tinggi]
+const MOUNDS: Record<string, number[][]> = {
+  "bb-island-l": [[70, 1112, 120, 38], [215, 1118, 90, 22]],
+  "bb-island-r": [[2225, 990, 150, 48], [2065, 1004, 105, 24], [1690, 1016, 100, 13]],
+};
+const mound = ([x, y, w, h]: number[]) =>
+  `M${x - w} ${y}C${x - w * 0.55} ${y - h * 0.2} ${x - w * 0.4} ${y - h} ${x - w * 0.05} ${y - h}C${x + w * 0.35} ${y - h} ${x + w * 0.6} ${y - h * 0.25} ${x + w} ${y}Q${x} ${y + h * 0.35} ${x - w} ${y}Z`;
+
 const Island: React.FC<{ id: string; d: string; ripples: number[][] }> = ({ id, d, ripples }) => {
+  const rnd = rockRandom(id.endsWith("l") ? 811 : 977);
+  const [x0, x1, y0, y1] = id.endsWith("l") ? [0, 700, 1070, 1165] : [1290, 2400, 925, 1065];
+  let bits = "", bitShade = "", tufts = "", streaks = "";
+  for (let i = 0; i < 330; i++) {
+    const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0), r = 0.7 + rnd() * rnd() * 3.4;
+    bitShade += `M${(x + r).toFixed(1)} ${(y + r * 0.6).toFixed(1)}h${(r * 1.6).toFixed(1)}`;
+    bits += `M${(x - r).toFixed(1)} ${y.toFixed(1)}q${r.toFixed(1)} ${(-r * 1.3).toFixed(1)} ${(2 * r).toFixed(1)} 0q${(-r).toFixed(1)} ${(r * 0.5).toFixed(1)} ${(-2 * r).toFixed(1)} 0z`;
+    if (i % 9 === 0) for (let k = -2; k <= 2; k++) tufts += `M${(x + 9).toFixed(1)} ${(y + 2).toFixed(1)}q${k * 1.5} -5 ${(k * 3.4 + rnd() * 2).toFixed(1)} ${(-6 - rnd() * 6).toFixed(1)}`;
+    if (i % 3 === 0) streaks += `M${x.toFixed(1)} ${(y + 5).toFixed(1)}q${(6 + rnd() * 14).toFixed(1)} ${(-2 - rnd() * 3).toFixed(1)} ${(16 + rnd() * 30).toFixed(1)} 0`;
+  }
   return (
     <g>
       {/* air dangkal: makin jauh dari pulau makin samar */}
@@ -975,6 +993,10 @@ const Island: React.FC<{ id: string; d: string; ripples: number[][] }> = ({ id, 
         ).map(([x, y, rx, ry, lit]) => (
           <ellipse key={x} cx={x} cy={y} rx={rx} ry={ry} fill={lit ? "url(#bb-patchlit)" : "url(#bb-patchdark)"} opacity="1" />
         ))}
+        <path d={streaks} stroke="#a5743f" strokeWidth="1.2" opacity="0.35" strokeLinecap="round" />
+        <path d={bitShade} stroke="#6d4a23" strokeWidth="2" opacity="0.35" strokeLinecap="round" />
+        <path d={bits} fill="#cdbb98" stroke="#7d6446" strokeWidth="0.5" />
+        <path d={tufts} stroke="#6f8a34" strokeWidth="1.3" strokeLinecap="round" />
         {/* lekuk gundukan pasir */}
         {ripples.map(([x, y, len], i) => (
           <g key={i} strokeLinecap="round">
@@ -983,6 +1005,18 @@ const Island: React.FC<{ id: string; d: string; ripples: number[][] }> = ({ id, 
           </g>
         ))}
       </g>
+      {MOUNDS[id]?.map((m) => {
+        const [x, y, w, h] = m;
+        return (
+          <g key={x}>
+            <ellipse cx={x + w * 0.45} cy={y + 2} rx={w * 0.8} ry={h * 0.3} fill="#5a3d1c" opacity="0.22" />
+            <path d={mound(m)} fill="url(#bb-sand)" />
+            <path d={mound(m)} fill="url(#bb-sandtex)" />
+            <path d={`M${x - w * 0.05} ${y - h}C${x + w * 0.35} ${y - h} ${x + w * 0.6} ${y - h * 0.25} ${x + w} ${y}Q${x + w * 0.4} ${y + h * 0.1} ${x + w * 0.1} ${y}Q${x + w * 0.2} ${y - h * 0.6} ${x - w * 0.05} ${y - h}Z`} fill="#7a5630" opacity="0.28" />
+            <path d={`M${x - w * 0.7} ${y - h * 0.28}C${x - w * 0.45} ${y - h * 0.8} ${x - w * 0.25} ${y - h * 0.97} ${x} ${y - h * 0.98}`} fill="none" stroke="#fff0cc" strokeWidth="2.5" strokeLinecap="round" opacity="0.6" />
+          </g>
+        );
+      })}
     </g>
   );
 };
@@ -1465,7 +1499,8 @@ const Swimmer: React.FC<{
       <g ref={root} opacity="0">
         {/* ikan di bawah permukaan: samar, tepinya lembut, meliuk */}
         <g ref={wiggle}>
-          <g opacity="0.31" stroke="#0a6f86" strokeWidth="5" strokeOpacity="0.4" strokeLinejoin="round">
+          <ellipse cx="12" cy="34" rx="36" ry="5" fill="#04566e" opacity="0.18" />
+          <g opacity="0.45" stroke="#0a6f86" strokeWidth="5" strokeOpacity="0.4" strokeLinejoin="round">
             <path d="M30 9 Q 20 4 4 5 Q -14 6 -27 8.8 L -27 10.2 Q -14 12.5 4 13 Q 21 13.5 30 9 Z" fill="#0a5a74" />
             <path ref={tail} d="M-25 9.5 L -41 2 L -36 9.5 L -41 17 Z" fill="#0a5a74" />
           </g>
@@ -1492,6 +1527,7 @@ type BirdSpec = {
   flock?: number; // burung satu rombongan terbang bersama
   base?: number; // ketinggian acuan rombongan
   wing?: string; // warna bulu (camar muda lebih kecokelatan)
+  tern?: boolean; // dara laut: ramping, ekor bercabang, topi hitam
 };
 
 const BIRDS: BirdSpec[] = [
@@ -1502,8 +1538,8 @@ const BIRDS: BirdSpec[] = [
   { top: 520, size: 18, duration: 70, offset: 0.476, beat: 2.2, seed: 4, wing: "#b9ad9c", flock: 1, base: 482 },
   { top: 482, size: 23, duration: 70, offset: 0.462, beat: 2.6, seed: 5, wing: "#e4e7ea", flock: 1, base: 482 },
   // dua camar di jarak sedang, saling susul
-  { top: 540, size: 31, duration: 40, offset: 0.62, beat: 1.7, seed: 6, dir: -1, flock: 2, base: 558 },
-  { top: 575, size: 22, duration: 40, offset: 0.585, beat: 1.9, seed: 7, wing: "#c6bcae", dir: -1, flock: 2, base: 558 },
+  { top: 540, size: 31, duration: 40, offset: 0.62, beat: 1.7, seed: 6, dir: -1, flock: 2, base: 558, tern: true },
+  { top: 575, size: 22, duration: 40, offset: 0.585, beat: 1.9, seed: 7, wing: "#c9d2dc", dir: -1, flock: 2, base: 558, tern: true },
   // satu yang dekat
   { top: 610, size: 52.9, duration: 34, offset: 0.18, beat: 1.35, seed: 8 },
 ];
@@ -1592,14 +1628,15 @@ const Bird: React.FC<BirdSpec> = (spec) => {
       <path ref={farWing} d={s.far.whole} fill="#d5dee8" />
       <path ref={farTip} d={s.far.tip} fill="#3b4656" />
       {/* ekor, badan, kaki terlipat */}
-      <path ref={tail} transform={s.tail} d="M-0.28 -0.03 L-0.57 -0.08 Q -0.53 0.01 -0.56 0.1 L-0.28 0.05 Z" fill="#dfe6ee" />
+      <path ref={tail} transform={s.tail} d={spec.tern ? "M-0.28 -0.03 L-0.82 -0.13 L-0.5 0.01 L-0.8 0.15 L-0.28 0.05 Z" : "M-0.28 -0.03 L-0.57 -0.08 Q -0.53 0.01 -0.56 0.1 L-0.28 0.05 Z"} fill="#dfe6ee" />
       <path d="M-0.34 0 C -0.2 -0.13 0.08 -0.14 0.28 -0.08 L 0.32 0.04 C 0.18 0.15 -0.14 0.14 -0.34 0 Z" fill="#ffffff" />
       <path d="M-0.3 0.02 C -0.12 0.12 0.14 0.12 0.32 0.04 C 0.18 0.16 -0.14 0.15 -0.3 0.02 Z" fill="#c9d4e0" />
       <path d="M-0.18 0.09 l -0.14 0.05 l -0.06 -0.01 M-0.18 0.09 l -0.13 0.08" stroke="#e79a3c" strokeWidth="0.022" fill="none" />
       {/* kepala dan paruh */}
       <g ref={head} transform={s.head}>
         <path d="M0.22 -0.09 C 0.3 -0.17 0.45 -0.13 0.46 -0.04 C 0.45 0.01 0.37 0.05 0.28 0.05 Z" fill="#ffffff" />
-        <path d="M0.45 -0.07 Q 0.53 -0.05 0.58 -0.005 L 0.56 0.025 Q 0.5 -0.005 0.45 -0.01 Z" fill="#f2a43a" />
+        <path d="M0.45 -0.07 Q 0.53 -0.05 0.58 -0.005 L 0.56 0.025 Q 0.5 -0.005 0.45 -0.01 Z" fill={spec.tern ? "#c9362b" : "#f2a43a"} />
+        {spec.tern && <path d="M0.23 -0.09 C 0.3 -0.17 0.44 -0.14 0.46 -0.06 Q 0.36 -0.08 0.23 -0.05 Z" fill="#1d2430" />}
         <circle cx="0.375" cy="-0.065" r="0.022" fill="#1d2430" />
       </g>
       <path ref={nearWing} d={s.near.whole} fill={spec.wing ?? "#f4f7fa"} stroke="#aab7c6" strokeWidth="0.018" />
@@ -1628,14 +1665,15 @@ type BoatSpec = {
   shirt: string[]; // [utama, teduh, terang]
   stripe: string; // cat lambung
   patched: boolean;
+  model: "jukung" | "lateen" | "lug"; // bentuk layar dan perlengkapan
 };
 
 // Makin bawah (y besar) = makin dekat = makin besar. Perahu berlayar utuh dari
 // tepi ke tepi; tiap pelayaran jalur, ukuran, dan arahnya berganti.
 const BOATS: BoatSpec[] = [
-  { y: 1200, s: 0.76, dir: -1, duration: 84, offset: 0.8, sail: "#d9cdb4", sailK: 0.86, phase: 5.3, shirt: ["#55774a", "#3b5734", "#8fae7a"], stripe: "#2e8b6a", patched: false },
-  { y: 1262, s: 1.24, dir: -1, duration: 84, offset: 0.3, sail: "#e8743b", sailK: 1, phase: 0, shirt: ["#2f6690", "#214b6c", "#6fa3c6"], stripe: "#d62828", patched: true },
-  { y: 980, s: 0.27, dir: 1, duration: 190, offset: 0.58, sail: "#efe8d6", sailK: 1.1, phase: 9.4, shirt: ["#a4473a", "#7b3027", "#d08070"], stripe: "#1f5f99", patched: false },
+  { y: 1200, s: 0.76, dir: -1, duration: 84, offset: 0.8, sail: "#d9cdb4", sailK: 0.86, phase: 5.3, shirt: ["#55774a", "#3b5734", "#8fae7a"], stripe: "#2e8b6a", patched: false, model: "lateen" },
+  { y: 1262, s: 1.24, dir: -1, duration: 84, offset: 0.3, sail: "#e8743b", sailK: 1, phase: 0, shirt: ["#2f6690", "#214b6c", "#6fa3c6"], stripe: "#d62828", patched: true, model: "jukung" },
+  { y: 980, s: 0.27, dir: 1, duration: 190, offset: 0.58, sail: "#efe8d6", sailK: 1.1, phase: 9.4, shirt: ["#a4473a", "#7b3027", "#d08070"], stripe: "#1f5f99", patched: false, model: "lug" },
 ];
 
 function boatMotion(t: number, b: BoatSpec) {
@@ -1724,7 +1762,7 @@ const wakeFoam = (() => {
   return d;
 })();
 
-function sailShape(k: number, wind: number) {
+function sailShape(k: number, wind: number, model: BoatSpec["model"] = "jukung") {
   const gust = wind + 0.18 * Math.sin(k * 2.3) + 0.08 * Math.sin(k * 5.1);
   const slack = 1.3 - Math.min(1, Math.abs(gust)); // angin lemah: kain lebih banyak berkibar
   const warp = (x: number, y: number) => {
@@ -1752,7 +1790,12 @@ function sailShape(k: number, wind: number) {
   const patch = (pts: number[][]) => "M" + pts.map(([x, y]) => at(x, y)).join("L") + "Z";
 
   return {
-    cloth: `M2 -168L${curve([2, -168], [44, -142], [84, -96], [90, -34], 18)}L${curve([90, -34], [62, -46], [32, -40], [2, -38], 12)}Z`,
+    cloth:
+      model === "lateen" // segitiga: tepi belakang melengkung ke dalam
+        ? `M2 -174L${curve([2, -174], [20, -120], [52, -74], [104, -52], 18)}L${curve([104, -52], [72, -40], [36, -38], [2, -38], 12)}Z`
+        : model === "lug" // tanja: lebar di atas dengan kayu miring
+          ? `M2 -146L${curve([2, -146], [28, -156], [52, -162], [78, -168], 8)}L${curve([78, -168], [90, -128], [94, -82], [88, -34], 14)}L${curve([88, -34], [60, -44], [30, -40], [2, -38], 12)}Z`
+          : `M2 -168L${curve([2, -168], [44, -142], [84, -96], [90, -34], 18)}L${curve([90, -34], [62, -46], [32, -40], [2, -38], 12)}Z`,
     seams: [[-136, 30], [-104, 52], [-72, 72]].map(([y, x]) => line(2, y, x, y + 13)).join(" "),
     stitch: line(5, -162, 5, -42),
     patches: patch([[20, -92], [38, -89], [35, -72], [18, -74]]) + patch([[46, -62], [59, -61], [58, -49], [45, -50]]),
@@ -1823,9 +1866,9 @@ const POSES = [
   [7.6, -10, -9, -71, -30, 203],
   [8.6, 14, 3, -60, -43, 248], // disentak
   [9.3, 6, -3, -65, -37, 224], // menggulung
-  [10, 17, 4, -58, -47, 242], // diangkat lagi
-  [10.8, 11, 2, -59, -45, 238],
-  [11.6, 4, 12, -57, -44, 250], // menoleh, ikan dibawa ke keranjang
+  [10, 8, 4, -62, -40, 212], // diangkat lagi
+  [10.8, 4, 6, -64, -36, 200],
+  [11.6, 6, 12, -63, -35, 196], // menoleh, ikan didaratkan di sisi perahu
   [12.8, -1, 8, -61, -37, 234],
 ];
 
@@ -1900,6 +1943,15 @@ function stepRig(rig: Rig, k: number, rush = 0, kick = 0) {
   const hand = [hx, hy];
   const hatHold = smooth(0.2, 0.85, rush); // tangan jauh memegangi caping
 
+  // kaki menumpu: lutut mengikuti condong badan, kaki maju saat perahu dipacu
+  const shift = Math.pow(Math.max(0, Math.sin(k * 0.27)), 6); // sesekali membetulkan duduk
+  const kneeX = lean * 0.16 + pull * 2, brace = rush * 7;
+  const legs = [
+    `M-49 -17L${(-70 + kneeX - brace * 0.4).toFixed(1)} ${(-26 + brace * 0.5 - shift * 2.5).toFixed(1)}L${(-73 - brace).toFixed(1)} -10`,
+    `M-46 -14L${(-65 + kneeX * 0.7 - shift * 3).toFixed(1)} ${(-21 - shift * 2 + brace * 0.25).toFixed(1)}L${(-66 - shift * 5 - brace * 0.6).toFixed(1)} -8`,
+  ];
+  const foot = `translate(${(-shift * 5 - brace * 0.6).toFixed(1)} 0)`;
+
   // joran: meruncing, melengkung paling banyak di dekat ujung
   const a = (angle * Math.PI) / 180;
   const dir = [Math.cos(a), Math.sin(a)];
@@ -1925,7 +1977,9 @@ function stepRig(rig: Rig, k: number, rush = 0, kick = 0) {
   const spin = (follow(rig, "spin", reel > 0.2 ? 1 : 0, dt, 6, 1) * c * 720) % 360;
   const knob = [reelAt[0] + Math.cos((spin * Math.PI) / 180) * 4.5, reelAt[1] + Math.sin((spin * Math.PI) / 180) * 4.5];
   const held = [hx + dir[0] * 9 + (knob[0] - hx - dir[0] * 9) * reel, hy + dir[1] * 9 + (knob[1] - hy - dir[1] * 9) * reel];
-  const grip = [held[0] + (-70 - held[0]) * hatHold, held[1] + (-58 - held[1]) * hatHold];
+  const grip = [held[0] + (hx - held[0]) * hatHold, held[1] + (hy - held[1]) * hatHold];
+  const brim = rotate(-68, -61, -46, -16, lean);
+  const front = [hx + (brim[0] - hx) * hatHold, hy + (brim[1] - hy) * hatHold];
 
   // ujung tali: target, seberapa kuat diikat ke target, dan panjang tali
   const water = [-160 + Math.sin(k * 0.8) * 4, 16 + Math.sin(k * 2.2) * 1.5 + tug * 10];
@@ -1949,8 +2003,8 @@ function stepRig(rig: Rig, k: number, rush = 0, kick = 0) {
     caught = true;
   } else if (c >= 10.4 && c < 12.1) {
     const u = ease(10.4, 12.1);
-    target = [36, -30];
-    pin = u * u * 0.3;
+    target = [-108, -6];
+    pin = u * u * 0.5;
     length = 30 + u * u * 40;
     caught = true;
   } else if (c >= 12.1) {
@@ -2037,11 +2091,13 @@ function stepRig(rig: Rig, k: number, rush = 0, kick = 0) {
   const farShoulder = rotate(-53, -44, -46, -16, lean);
 
   return {
+    legs,
+    foot,
     lean: `rotate(${lean} -46 -16)`,
     head: `rotate(${head} -52 -48)`,
     far: arm(farShoulder, grip, 13, 15),
-    near: arm(shoulder, hand, 13, 14),
-    hand,
+    near: arm(shoulder, front, 13, 14),
+    hand: front,
     grip,
     rod: `M${edge(1).join("L")}L${edge(-1).reverse().join("L")}Z`,
     shine: "M" + spine.map(({ p }) => `${n(p[0])} ${n(p[1])}`).join("L"),
@@ -2075,6 +2131,9 @@ const Boat: React.FC<BoatSpec & { part: "body" | "light" }> = ({ part, ...spec }
   const wake = useRef<SVGGElement>(null);
   const wakeBoost = useRef<SVGGElement>(null);
   const spray = useRef<SVGGElement>(null);
+  const legFar = useRef<SVGPathElement>(null);
+  const legNear = useRef<SVGPathElement>(null);
+  const foot = useRef<SVGPathElement>(null);
   const lantern = useRef<SVGGElement>(null);
   const mirror = useRef<SVGGElement>(null);
   const glint = useRef<SVGGElement>(null);
@@ -2102,7 +2161,7 @@ const Boat: React.FC<BoatSpec & { part: "body" | "light" }> = ({ part, ...spec }
     const m = boatMotion(t, spec);
     set(root.current, "transform", place(m));
     set(hull.current, "transform", `translate(0 ${m.heave}) rotate(${m.pitch} 0 10)`);
-    const cloth = sailShape(m.k, m.wind);
+    const cloth = sailShape(m.k, m.wind, spec.model);
     const parts = [cloth.cloth, cloth.cloth, cloth.cloth, cloth.patches, cloth.stitch, cloth.seams];
     Array.from(sail.current?.children ?? []).forEach((el, i) => set(el, "d", parts[i]));
     const wave = (x: number) => (Math.sin(m.k * 8 - x * 0.2) * 4 * (x + 4)) / 32;
@@ -2135,6 +2194,9 @@ const Boat: React.FC<BoatSpec & { part: "body" | "light" }> = ({ part, ...spec }
       set(el?.children[2], "cx", x);
       set(el?.children[2], "cy", y);
     });
+    set(legFar.current, "d", f2.legs[0]);
+    set(legNear.current, "d", f2.legs[1]);
+    set(foot.current, "transform", f2.foot);
     set(rod.current, "d", f2.rod);
     set(shine.current, "d", f2.shine);
     set(guides.current, "d", f2.guides);
@@ -2182,7 +2244,7 @@ const Boat: React.FC<BoatSpec & { part: "body" | "light" }> = ({ part, ...spec }
   const start = boatMotion(0, spec);
   const first = stepRig(newRig(), start.k + spec.phase);
   const firstWater = waterline(start.k);
-  const firstSail = sailShape(start.k, start.wind);
+  const firstSail = sailShape(start.k, start.wind, spec.model);
   const clipId = `bb-water-${spec.y}-${part}`;
 
   return (
@@ -2257,9 +2319,9 @@ const Boat: React.FC<BoatSpec & { part: "body" | "light" }> = ({ part, ...spec }
 
             {/* nelayan duduk menghadap buritan, bercaping, memegang joran */}
             {/* kaki tertekuk: paha, betis, telapak */}
-            <path d="M-49 -17 L -70 -26 L -73 -10" stroke="#23253a" strokeWidth="7.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M-46 -14 L -65 -21 L -66 -8" stroke="#34374f" strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M-66 -9 q -8 0 -10 3 h 11 Z" fill="#a9683f" />
+            <path ref={legFar} d={first.legs[0]} stroke="#23253a" strokeWidth="7.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path ref={legNear} d={first.legs[1]} stroke="#34374f" strokeWidth="8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path ref={foot} transform={first.foot} d="M-66 -9 q -8 0 -10 3 h 11 Z" fill="#a9683f" />
             {/* bangku dan pinggul */}
             <path d="M-56 -10 H -30" stroke="#6b4626" strokeWidth="4" strokeLinecap="round" />
             <path d="M-53 -20 Q -38 -22 -38 -11 L -52 -10 Z" fill="#2b2d42" />
@@ -2330,6 +2392,22 @@ const Boat: React.FC<BoatSpec & { part: "body" | "light" }> = ({ part, ...spec }
             <path d="M58 -10 l 16 -6 M64 -8 l 14 -5 M62 -15 l 12 8" stroke="#b7d3c4" strokeWidth="0.8" />
             <circle cx="72" cy="-13" r="4" fill="#f4a261" />
 
+            {spec.model === "lateen" && (
+              <g>
+                {/* atap anyaman di tengah perahu dan haluan berukir tinggi */}
+                <path d="M10 -8 V -24 M62 -8 V -24" stroke="#6b4626" strokeWidth="2.6" />
+                <path d="M4 -22 Q 36 -40 68 -22 Q 36 -28 4 -22 Z" fill="#c9a865" stroke="#6b4626" strokeWidth="1.2" />
+                <path d="M14 -26 l 8 -7 M30 -27 l 8 -7 M46 -27 l 8 -5" stroke="#8a6436" strokeWidth="1" />
+                <path d="M122 -38 Q 140 -50 136 -70 Q 150 -52 128 -36 Z" fill={spec.stripe} stroke="#3f2611" strokeWidth="1" />
+              </g>
+            )}
+            {spec.model === "lug" && (
+              <g>
+                {/* layar depan kecil dan tumpukan jaring */}
+                <path d="M-3 -150 L 62 -36 L 104 -44 Z" fill={spec.sail} opacity="0.85" />
+                <path d="M18 -8 Q 34 -26 60 -8 Z" fill="#4f7d72" />
+              </g>
+            )}
             {/* tiang bambu dan lentera tergantung */}
             <path d="M100 -12 L100 -68 Q 102 -73 114 -70" stroke="#6b4626" strokeWidth="3.5" fill="none" strokeLinecap="round" />
             <path d="M100 -52 L 110 -70" stroke="#6b4626" strokeWidth="1.8" />
@@ -2475,13 +2553,13 @@ const BoatShade: React.FC<{ spec: BoatSpec }> = ({ spec }) => {
     const m = boatMotion(t, spec);
     set(root.current, "transform", place(m));
     set(hull.current, "transform", `translate(0 ${m.heave}) rotate(${m.pitch} 0 10)`);
-    set(cloth.current, "d", sailShape(m.k, m.wind).cloth);
+    set(cloth.current, "d", sailShape(m.k, m.wind, spec.model).cloth);
   });
   const start = boatMotion(0, spec);
   return (
     <g ref={root} transform={place(start)} fill="#000">
       <g ref={hull}>
-        <path ref={cloth} d={sailShape(start.k, start.wind).cloth} transform={`translate(-3 -38) scale(${spec.sailK}) translate(3 38)`} />
+        <path ref={cloth} d={sailShape(start.k, start.wind, spec.model).cloth} transform={`translate(-3 -38) scale(${spec.sailK}) translate(3 38)`} />
         <path d={HULL} />
         <path d="M-3 -6 V -184" stroke="#000" strokeWidth="6" />
       </g>
@@ -2605,16 +2683,28 @@ const Range: React.FC<{
     const depth = 1 - Math.pow(rnd(), 1.8); // makin rapat di bawah
     const y = base + (HORIZON - base) * (0.3 + 0.7 * depth);
     if (y > HORIZON - 4 || y < base + 14) continue;
-    const r = 2.5 + rnd() * rnd() * 7;
-    // kanopi bergerigi tak beraturan: tiap pohon bentuknya lain
-    trees[i % 3] +=
-      "M" +
-      Array.from({ length: 9 }, (_, n) => {
-        const a = (n / 9) * Math.PI * 2;
-        const reach = r * (0.55 + rnd() * 0.85);
-        return `${(x + Math.cos(a) * reach * 1.15).toFixed(1)} ${(y + Math.sin(a) * reach * 0.9).toFixed(1)}`;
-      }).join("L") +
-      "Z";
+    // tiap pohon: bayangan di kanan bawah, tajuk bergerigi, pucuk tersinari
+    const near = (y - base) / (HORIZON - base + 1);
+    const r = 1.8 + rnd() * rnd() * 4 + near * 2.2;
+    const crown = (cx: number, cy: number, rr: number) =>
+      `M${(cx - rr).toFixed(1)} ${cy.toFixed(1)}q${(rr * 0.05).toFixed(1)} ${(-rr * 0.9).toFixed(1)} ${(rr * 0.65).toFixed(1)} ${(-rr * 0.75).toFixed(1)}q${(rr * 0.4).toFixed(1)} ${(-rr * 0.55).toFixed(1)} ${(rr * 0.85).toFixed(1)} ${(-rr * 0.05).toFixed(1)}q${(rr * 0.65).toFixed(1)} ${(rr * 0.15).toFixed(1)} ${(rr * 0.5).toFixed(1)} ${(rr * 0.8).toFixed(1)}q${(-rr).toFixed(1)} ${(rr * 0.5).toFixed(1)} ${(-rr * 2).toFixed(1)} 0z`;
+    trees[0] += crown(x + r * 0.5, y + r * 0.35, r);
+    trees[1] += crown(x, y, r);
+    if (i % 2 === 0) trees[2] += crown(x - r * 0.28, y - r * 0.3, r * 0.5);
+  }
+
+  // lembah erosi: bidang meruncing yang turun searah lereng, teduh di satu sisi
+  let gullies = "", lips = "";
+  for (let i = 0; i < 90; i++) {
+    const x = rnd() * W;
+    const y = crestAt(x) + 2;
+    if (y > HORIZON - 130) continue;
+    const downhill = Math.max(-1, Math.min(1, (crestAt(x + 40) - crestAt(x - 40)) / 50)); // + = turun ke kanan
+    const len = 45 + rnd() * 95, wide = 5 + rnd() * 11;
+    const ex = x + downhill * len * 0.8 + (rnd() - 0.5) * 16, ey = Math.min(HORIZON - 30, y + len);
+    const mx = (x + ex) / 2 + (rnd() - 0.5) * 18, my = (y + ey) / 2;
+    gullies += `M${x.toFixed(1)} ${y.toFixed(1)}Q${(mx + wide).toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}Q${mx.toFixed(1)} ${(my + 4).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}Z`;
+    lips += `M${x.toFixed(1)} ${y.toFixed(1)}Q${(mx - wide * 0.7).toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}Q${mx.toFixed(1)} ${(my - 4).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}Z`;
   }
 
   return (
@@ -2637,10 +2727,12 @@ const Range: React.FC<{
             ))}
           </g>
         ))}
+        <path d={gullies} fill="#0f2f45" opacity={0.07 + 0.13 * detail} />
+        <path d={lips} fill="#d9ecdf" opacity={0.04 + 0.08 * detail} />
         {/* hutan */}
-        <path d={trees[0]} fill="#163f33" opacity={0.2 * detail} />
-        <path d={trees[1]} fill="#2c6345" opacity={0.24 * detail} />
-        <path d={trees[2]} fill="#6f9c5c" opacity={0.22 * detail} />
+        <path d={trees[0]} fill="#0e2f27" opacity={0.34 * detail} />
+        <path d={trees[1]} fill="#2f6b47" opacity={0.36 * detail} />
+        <path d={trees[2]} fill="#a3c47a" opacity={0.28 * detail} />
         {/* udara berkabut: punggung jauh kebiruan, sisi kiri disinari */}
         <rect y={minY - 60} width={W} height={HORIZON - minY + 70} fill="url(#bb-air)" opacity={1.1 - detail * 0.6} />
         {/* kabut di kaki gunung */}
@@ -3009,12 +3101,13 @@ function useResponsiveScene(root: React.RefObject<HTMLDivElement | null>) {
       // pusat ayunan = pangkal batang, dalam piksel layar
       const { unit, ox, oy } = frame;
       const kk = narrow ? k : 1;
-      const pivot = (side: string, x: number, y: number) =>
-        el.querySelectorAll<SVGElement>(`[data-sway="${side}"]`).forEach((node) => {
-          node.style.transformOrigin = `${ox + x * unit}px ${oy + y * unit}px`;
-        });
-      pivot("l", narrow ? view.left + kk * 96 : 96, 1150 + kk * (1120 - 1150));
-      pivot("r", narrow ? view.left + view.width + kk * (2190 - W) : 2190, 1040 + kk * (996 - 1040));
+      el.querySelectorAll<SVGElement>("[data-sway]").forEach((node) => {
+        const left = node.dataset.sway === "l";
+        const x = Number(node.dataset.px), y = Number(node.dataset.py);
+        const sx = narrow ? view.left + (left ? kk * x : view.width + kk * (x - W)) : x;
+        const base = left ? 1150 : 1040;
+        node.style.transformOrigin = `${ox + sx * unit}px ${oy + (base + kk * (y - base)) * unit}px`;
+      });
     };
     const observer = new ResizeObserver(place);
     observer.observe(el);
@@ -3049,6 +3142,53 @@ const ShoreReflection: React.FC<{ spots: number[][]; seed: number }> = React.mem
 });
 
 // Kerikil dan lekuk pasir: ukurannya membesar mendekati penonton
+// kerikil dasar yang terlihat menembus air dangkal
+const ShallowBed: React.FC = React.memo(() => {
+  const rnd = rockRandom(3301);
+  const stones = ["", "", ""];
+  for (let i = 0; i < 260; i++) {
+    const near = Math.pow(rnd(), 0.6); // makin ke pantai makin jelas
+    const x = rnd() * W, y = 1292 + near * 112;
+    const r = 1.5 + near * 6 * (0.3 + rnd() * 0.7);
+    stones[Math.min(2, Math.floor(near * 3))] += `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r.toFixed(1)} ${(r * 0.45).toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0a${r.toFixed(1)} ${(r * 0.45).toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0`;
+  }
+  return (
+    <g>
+      {stones.map((d, i) => (
+        <path key={i} d={d} fill="#6d6a48" opacity={0.14 + i * 0.1} />
+      ))}
+    </g>
+  );
+});
+
+// kerikil, pecahan kerang, dan ranting kecil di pasir kering
+const BeachPebbles: React.FC = React.memo(() => {
+  const rnd = rockRandom(5519);
+  let shade = "", shells = "", twigs = "";
+  const stones = ["", "", ""];
+  const oval = (x: number, y: number, rx: number, ry: number) =>
+    `M${(x - rx).toFixed(1)} ${y.toFixed(1)}a${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 0 ${(2 * rx).toFixed(1)} 0a${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 0 ${(-2 * rx).toFixed(1)} 0`;
+  for (let i = 0; i < 230; i++) {
+    const near = rnd();
+    const x = rnd() * W, y = 1396 + near * 145;
+    const r = 1.2 + near * 3.6 * rnd();
+    shade += oval(x + r * 0.5, y + r * 0.45, r * 1.15, r * 0.55);
+    stones[i % 3] += oval(x, y, r, r * 0.62);
+    if (i % 4 === 0) shells += `M${(x + 14).toFixed(1)} ${(y + 3).toFixed(1)}q${(r * 1.2).toFixed(1)} ${(-r * 1.5).toFixed(1)} ${(r * 2.6).toFixed(1)} 0l${(-r * 1.1).toFixed(1)} ${(r * 0.4).toFixed(1)}z`;
+    if (i % 17 === 0) twigs += `M${(x - 20).toFixed(1)} ${(y + 6).toFixed(1)}l${(9 + rnd() * 12).toFixed(1)} ${((rnd() - 0.5) * 6).toFixed(1)}l${(5 + rnd() * 8).toFixed(1)} ${((rnd() - 0.5) * 5).toFixed(1)}m-8 0l5 -5`;
+  }
+  return (
+    <g>
+      <path d={shade} fill="#7d5528" opacity="0.28" />
+      <path d={stones[0]} fill="#a89a86" />
+      <path d={stones[1]} fill="#d8c7a6" />
+      <path d={stones[2]} fill="#8f7a62" opacity="0.8" />
+      <path d={shells} fill="#fff4e2" opacity="0.9" />
+      <path d={twigs} fill="none" stroke="#7a5a35" strokeWidth="1.6" strokeLinecap="round" opacity="0.6" />
+    </g>
+  );
+});
+
 const BeachGrit: React.FC = React.memo(() => {
   const rnd = rockRandom(2027);
   let dark = "", light = "", hollows = "";
@@ -3145,6 +3285,13 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
         /* tiap lapisan disimpan sendiri oleh browser; yang diam tidak digambar ulang */
         .bb-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; will-change: transform; }
         .bb-sway { overflow: visible; animation: bb-sway 9s ease-in-out infinite; }
+        .bb-rustle { overflow: visible; animation: bb-rustle 4.6s ease-in-out infinite; }
+        @keyframes bb-rustle {
+          0%, 100% { transform: skewX(0deg); }
+          27% { transform: skewX(-0.9deg) scale(1.002, 0.996); }
+          52% { transform: skewX(0.3deg); }
+          74% { transform: skewX(-0.5deg) scale(0.999, 1.003); }
+        }
         @keyframes bb-sway {
           0%, 100% { transform: rotate(-0.5deg); }
           23% { transform: rotate(0.45deg); }
@@ -3276,7 +3423,7 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
 
         @media (prefers-reduced-motion: reduce) {
           .bb-frond,.bb-leaf,
-          .bb-lamp,.bb-meteor,.bb-sun-core,.bb-sun-corona,.bb-sun-ambient,.bb-haze,.bb-haze > g,.bb-rays,.bb-moonlight,.bb-mooncloud,.bb-sway { animation: none !important; }
+          .bb-lamp,.bb-meteor,.bb-sun-core,.bb-sun-corona,.bb-sun-ambient,.bb-haze,.bb-haze > g,.bb-rays,.bb-moonlight,.bb-mooncloud,.bb-sway,.bb-rustle { animation: none !important; }
           .bb-star { animation: none !important; }
           .bb-fishwrap { display: none; }
         }
@@ -3728,7 +3875,7 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
       <svg {...layer}>
         {/* Gunung: matahari terbenam di belakangnya */}
         <Range id="bb-mt-far" {...FAR_RANGE} top="#5f8fbe" bottom="#a9d3e8" detail={0.6} forest={0} seed={FAR_SEED} />
-        <Range id="bb-mt-near" {...NEAR_RANGE} top="#3f6585" bottom="#4f8a6c" detail={1} forest={2600} seed={NEAR_SEED} />
+        <Range id="bb-mt-near" {...NEAR_RANGE} top="#3f6585" bottom="#4f8a6c" detail={1} forest={11000} seed={NEAR_SEED} />
         {/* gumpalan kabut melayang di lereng */}
         <g>
           {[[1180, 700, 620, 110], [1620, 770, 700, 96], [40, 780, 560, 90]].map(([x, y, w, h], c) => (
@@ -3787,16 +3934,22 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
           {/* tiga pohon: tinggi dan arah condong berbeda */}
         </g>
       </svg>
-      <svg {...layer} className="bb-layer bb-sway" data-sway="r">
+      <svg {...layer} className="bb-layer bb-sway" data-sway="r" data-px="2225" data-py="984" style={{ animationDelay: "-1.3s", animationDuration: "8.2s" }}>
         <g data-side="r">
-          <g id="bb-palms-r">
-            <Palm x={2225} y={984} height={232} ground="bb-island-r" lean={34} scale={0.9} delay={1.9} />
-            <Palm x={2190} y={996} height={335} ground="bb-island-r" nuts={4} lean={-88} scale={1} delay={0.6} />
-            <Palm x={2160} y={1006} height={158} ground="bb-island-r" lean={-118} scale={0.82} delay={1.2} />
-            </g>
+          <Palm x={2225} y={984} height={232} ground="bb-island-r" lean={34} scale={0.9} delay={1.9} />
         </g>
       </svg>
-      <svg {...layer}>
+      <svg {...layer} className="bb-layer bb-sway" data-sway="r" data-px="2190" data-py="996" style={{ animationDelay: "-4.6s", animationDuration: "10.4s" }}>
+        <g data-side="r">
+          <Palm x={2190} y={996} height={335} ground="bb-island-r" nuts={4} lean={-88} scale={1} delay={0.6} />
+        </g>
+      </svg>
+      <svg {...layer} className="bb-layer bb-sway" data-sway="r" data-px="2160" data-py="1006" style={{ animationDelay: "-7.1s", animationDuration: "7.3s" }}>
+        <g data-side="r">
+          <Palm x={2160} y={1006} height={158} ground="bb-island-r" lean={-118} scale={0.82} delay={1.2} />
+        </g>
+      </svg>
+      <svg {...layer} className="bb-layer bb-rustle" data-sway="r" data-px="2235" data-py="1004">
         <g data-side="r">
           <Bush x={2235} y={1004} s={1.1} seed={9} />
           <Grass x={2150} y={1012} s={0.7} />
@@ -3828,19 +3981,29 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
           <Bush x={48} y={1108} s={1.15} seed={13} />
         </g>
       </svg>
-      <svg {...layer} className="bb-layer bb-sway" data-sway="l" style={{ animationDelay: "-3.7s" }}>
+      <svg {...layer} className="bb-layer bb-sway" data-sway="l" data-px="62" data-py="1112" style={{ animationDelay: "-3.7s", animationDuration: "9.1s" }}>
         <g data-side="l">
-          <g id="bb-palms-l">
-            <Palm x={62} y={1112} height={305} ground="bb-island-l" lean={-18} scale={0.95} delay={1.4} />
-            <Palm x={96} y={1120} height={425} ground="bb-island-l" nuts={5} lean={118} scale={1} delay={0} />
-            <Palm x={150} y={1128} height={188} ground="bb-island-l" lean={104} scale={0.85} delay={2.3} />
-            </g>
+          <Palm x={62} y={1112} height={305} ground="bb-island-l" lean={-18} scale={0.95} delay={1.4} />
+        </g>
+      </svg>
+      <svg {...layer} className="bb-layer bb-sway" data-sway="l" data-px="96" data-py="1120" style={{ animationDelay: "-0.4s", animationDuration: "11.2s" }}>
+        <g data-side="l">
+          <Palm x={96} y={1120} height={425} ground="bb-island-l" nuts={5} lean={118} scale={1} delay={0} />
+        </g>
+      </svg>
+      <svg {...layer} className="bb-layer bb-sway" data-sway="l" data-px="150" data-py="1128" style={{ animationDelay: "-6.2s", animationDuration: "7.8s" }}>
+        <g data-side="l">
+          <Palm x={150} y={1128} height={188} ground="bb-island-l" lean={104} scale={0.85} delay={2.3} />
+        </g>
+      </svg>
+      <svg {...layer} className="bb-layer bb-rustle" data-sway="l" data-px="128" data-py="1130">
+        <g data-side="l">
+          <Bush x={128} y={1130} s={0.9} seed={21} />
+          <Grass x={200} y={1126} s={0.9} />
         </g>
       </svg>
       <svg {...layer}>
         <g data-side="l">
-          <Bush x={128} y={1130} s={0.9} seed={21} />
-          <Grass x={200} y={1126} s={0.9} />
           <Grass x={420} y={1134} s={0.34} />
           <Grass x={530} y={1142} s={0.24} />
           <Rock x={268} y={1134} w={132} h={34} seed={41} />
@@ -3902,6 +4065,7 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
       </svg>
       {/* pasir: diam */}
       <svg {...layer}>
+        <ShallowBed />
         {/* ---------- Pasir pantai ---------- */}
         <path d={`${SAND_EDGE} L ${W} ${H} L 0 ${H} Z`} fill="url(#bb-drysand)" />
         {/* butiran pasir */}
@@ -3911,6 +4075,7 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
         <path d={`${SAND_EDGE} L ${W} ${H} L 0 ${H} Z`} fill="url(#bb-sandfar)" />
         <rect y="1448" width={W} height={H - 1448} fill="url(#bb-sandcoarse)" opacity="0.5" />
         <BeachGrit />
+        <BeachPebbles />
         {/* pasir basah di dekat air, memantulkan langit */}
         <path d={SAND_EDGE} fill="none" stroke="#b98a55" strokeWidth="44" opacity="0.18" transform="translate(0 20)" />
         {[[34, 0.07], [20, 0.1], [9, 0.16]].map(([wide, opacity]) => (
@@ -3969,6 +4134,7 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
         {/* Batu kanan bawah: digambar dari yang belakang ke depan */}
         <g data-side="rb">
         <g transform="translate(2353 1500) scale(0.68) translate(-2353 -1500)">
+          <ellipse cx="2250" cy="1495" rx="330" ry="48" fill="url(#bb-ao)" />
           <Rock x={2300} y={1375} w={330} h={185} seed={101} moss />
           <Rock x={2050} y={1395} w={300} h={125} seed={203} moss />
           <Rock x={1700} y={1410} w={340} h={105} seed={307} />
@@ -4048,12 +4214,12 @@ const BeachBackground: React.FC<{ className?: string }> = ({ className }) => {
       </svg>
 
       <div className="bb-night-sky" data-dn="sky">
-        <span className="bb-meteor" />
         {/* cahaya bulan: pendar di langit dan pantulan lembut di air */}
         <div className="bb-moonlight" style={{ opacity: "clamp(0, calc((var(--n, 0) - 0.75) * 4), 1)" }} />
         <div className="bb-mooncloud" style={{ opacity: "clamp(0, calc((var(--n, 0) - 0.8) * 5), 1)" }} />
         <div ref={moonSkyRef} style={{ position: "absolute", inset: 0 }}>
         {/* bintang ikut dipotong garis gunung, seperti bulan */}
+        <span className="bb-meteor" />
         {NIGHT_STARS.map((star, index) => (
           <span key={index} style={{ opacity: `clamp(0, calc((var(--n, 0) - ${0.55 + (index % 9) * 0.04}) * 9), 1)` }}>
           <span

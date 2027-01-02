@@ -21,7 +21,6 @@ import { ImageWithFallback } from './ImageWithFallback';
 import SkillModal from './SkillModal';
 import type { SkillSelection } from './SkillModal';
 
-const InteractivePixelCat = lazy(() => import('./InteractivePixelCat'));
 const BeachBackground = lazy(() => import('./BeachBackground'));
 
 const ABOUT_IMAGE = '/assets/images/logoaril.webp';
@@ -1580,12 +1579,6 @@ function SkillCard({
   );
 }
 
-// Cahaya sore di bawah Skills. Warna SUNSET_TOP = warna awal langit kucing,
-// jadi gradasinya menyambung mulus ke area kucing.
-const SUNSET_TOP = '#ffe6c4';
-const CAT_H = 'clamp(280px, 33vw, 440px)'; // tinggi area kucing
-const GLOW_H = 'clamp(320px, 36vw, 520px)'; // seberapa tinggi oranye naik ke atas area kucing
-
 // Semua keahlian berurutan, untuk tombol sebelumnya/berikutnya di pop-up
 const ALL_SKILLS = SKILL_GROUPS.flatMap((group) =>
   group.skills.map((name) => ({ name, logo: group.skillLogos?.[name] })),
@@ -1599,23 +1592,8 @@ export function Skills() {
     <MotionConfig reducedMotion="user">
     <section
       id="skills"
-      className="relative overflow-hidden bg-background pt-20 text-dark md:pt-32"
+      className="relative overflow-hidden bg-background pb-12 pt-20 text-dark md:pb-24 md:pt-32"
     >
-      {/* Cahaya oranye sore naik dari area kucing sampai ke bawah kartu skill */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-0"
-        style={{
-          height: `calc(${CAT_H} + ${GLOW_H})`,
-          background: `linear-gradient(to bottom,
-            rgba(255, 230, 196, 0) 0px,
-            rgba(255, 220, 178, 0.35) calc(${GLOW_H} * 0.45),
-            rgba(255, 214, 168, 0.75) calc(${GLOW_H} * 0.78),
-            ${SUNSET_TOP} ${GLOW_H},
-            ${SUNSET_TOP} 100%)`,
-        }}
-      />
-
       <div className="relative mx-auto max-w-7xl px-6 z-10">
         {/* ---------- Judul & deskripsi ---------- */}
         <div className="mx-auto mb-16 max-w-2xl text-center">
@@ -1640,13 +1618,6 @@ export function Skills() {
             <SkillCard key={group.skills[0]} group={group} index={index} onSelect={setSelectedSkill} />
           ))}
         </div>
-      </div>
-
-      {/* Panggung Padang Rumput Kucing (langit sore oranye): Full-Bleed dari tepi ke tepi layar */}
-      <div className="relative w-full mt-16 md:mt-24 z-10">
-        <Suspense fallback={null}>
-          <InteractivePixelCat topColor={SUNSET_TOP} height={CAT_H} />
-        </Suspense>
       </div>
 
       <SkillModal
