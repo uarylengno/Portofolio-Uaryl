@@ -3,40 +3,14 @@
 // ============================================================
 import { lazy, Suspense, useState, useRef, useEffect, Fragment, type MouseEvent } from 'react';
 import {
-  motion,
-  AnimatePresence,
-  MotionConfig,
-  useInView,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  type Variants,
+  motion, AnimatePresence, MotionConfig, useInView, useMotionValue,
+  useReducedMotion, useSpring, type Variants,
 } from 'motion/react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowUpRight,
-  Code2,
-  Heart,
-  Sparkles,
-  ChevronLeft,
-  ChevronRight,
-  X,
-  PenTool,
-  Server,
-  Zap,
-  ShoppingCart,
-  Receipt,
-  MapPin,
-  Utensils,
-  Search,
-  Tag,
-  History as HistoryIcon,
-  User,
-  FolderOpen,
-  BookOpen,
-  Trophy,
-  Camera,
-  Globe,
+  ArrowUpRight, Code2, Heart, Sparkles, ChevronLeft, ChevronRight, X, PenTool,
+  Server, Zap, ShoppingCart, Receipt, MapPin, Utensils, Search, Tag,
+  History as HistoryIcon, User, FolderOpen, BookOpen, Trophy, Camera, Globe,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -50,36 +24,8 @@ import type { SkillSelection } from './SkillModal';
 const InteractivePixelCat = lazy(() => import('./InteractivePixelCat'));
 const BeachBackground = lazy(() => import('./BeachBackground'));
 
-// ============================================================
-// KONSTANTA
-// ============================================================
-
 const ABOUT_IMAGE = '/assets/images/logoaril.webp';
-
-// Kurva animasi halus yang dipakai di Hero
 const SMOOTH_EASE = [0.16, 1, 0.3, 1] as const;
-
-// ============================================================
-// JUDUL "Porto*folio*"
-// Bagian depan: sans-serif tebal. Huruf "f" dan sisanya: serif italic.
-// Berlaku untuk "Portofolio" (ID) maupun "Portfolio" (EN).
-// ============================================================
-function PortfolioTitle({ text }: { text: string }) {
-  const i = text.toLowerCase().indexOf('f');
-  if (i === -1) return <span className="title-bold">{text}</span>;
-
-  return (
-    <>
-      <span className="title-bold">{text.slice(0, i)}</span>
-      <span className="title-serif title-serif-f">{text[i]}</span>
-      <span className="title-serif">{text.slice(i + 1)}</span>
-    </>
-  );
-}
-
-// ============================================================
-// ALAT ANIMASI (dipakai di About, Projects, dan Skills)
-// ============================================================
 
 // Efek miring 3D mengikuti mouse
 function useTilt(strength = 8) {
@@ -133,9 +79,154 @@ function LetterTitle({ text, className }: { text: string; className: string }) {
   );
 }
 
-// ============================================================
-// SECTION 1: HERO (bagian paling atas halaman)
-// ============================================================
+// Huruf melayang masuk sambil berputar 3D, lalu mengayun pelan sampai tenang (fisika pegas)
+const LETTER: Variants = {
+  hidden: { opacity: 0, y: 90, x: 30, rotateX: -80, rotateY: 55, rotate: 14, scale: 0.5, filter: 'blur(14px)' },
+  show: (i: number) => {
+    const delay = 0.2 + i * 0.11;
+    const spring = { type: 'spring' as const, stiffness: 55, damping: 9, mass: 1.1, delay };
+    return {
+      opacity: 1, y: 0, x: 0, rotateX: 0, rotateY: 0, rotate: 0, scale: 1, filter: 'blur(0px)',
+      transition: {
+        default: spring,
+        opacity: { duration: 0.9, delay },
+        filter: { duration: 1.1, delay },
+      },
+    };
+  },
+};
+
+// Huruf nama muncul mulus dari bawah, dari buram menjadi tajam
+const NAME_LETTER: Variants = {
+  hidden: { opacity: 0, y: '110%', filter: 'blur(8px)' },
+  show: (i: number) => ({
+    opacity: 1,
+    y: '0%',
+    filter: 'blur(0px)',
+    transition: { duration: 0.9, delay: 1.6 + i * 0.035, ease: SMOOTH_EASE },
+  }),
+};
+
+function HeroTitle({ title, name }: { title: string; name: string }) {
+  const f = title.toLowerCase().indexOf('f');
+  const tilt = useTilt(22); // judul miring 3D mengikuti mouse
+
+  const renderLetter = (letter: string, i: number) => (
+    <motion.span key={i} custom={i} variants={LETTER} className="inline-block" style={{ transformPerspective: 700 }}>
+      {/* Gelombang mengalir seperti diayun angin, disertai cahaya yang ikut merambat */}
+      <motion.span
+        className="inline-block"
+        animate={{
+          y: [0, -9, 0, 5, 0],
+          rotate: [0, -2.5, 0, 2, 0],
+          rotateY: [0, 14, 0, -10, 0],
+          textShadow: [
+            '0 0 0px rgba(255,255,255,0)',
+            '0 0 22px rgba(255,255,255,0.85)',
+            '0 0 0px rgba(255,255,255,0)',
+            '0 0 0px rgba(255,255,255,0)',
+            '0 0 0px rgba(255,255,255,0)',
+          ],
+        }}
+        transition={{ duration: 6, delay: 2.4 + i * 0.22, repeat: Infinity, ease: 'easeInOut' }}
+        style={{ transformPerspective: 500 }}
+      >
+        {/* Terangkat lembut saat disentuh mouse */}
+        <motion.span
+          className="inline-block cursor-default"
+          whileHover={{ y: -18, scale: 1.16, rotate: -6 }}
+          transition={{ type: 'spring', stiffness: 150, damping: 7, mass: 0.9 }}
+        >
+          {letter}
+        </motion.span>
+      </motion.span>
+    </motion.span>
+  );
+
+  const words = name.toUpperCase().split(' ');
+  let n = 0;
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <motion.h1
+        key={title}
+        aria-label={`${title} ${name}`}
+        initial="hidden"
+        animate="show"
+        className="font-black tracking-tighter mb-6"
+      >
+        <motion.div
+          animate={{ y: [0, -10, 0], rotate: [0, -0.8, 0, 0.8, 0] }}
+          transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+        >
+        <motion.div
+          aria-hidden="true"
+          onPointerMove={tilt.onPointerMove}
+          onPointerLeave={tilt.onPointerLeave}
+          style={tilt.style}
+          className="flex flex-col items-start gap-3 lg:items-center"
+        >
+          <span
+            className="inline-block max-w-full leading-[0.9] text-surface-white drop-shadow-[0_10px_24px_rgba(2,20,50,0.55)]"
+            style={{ fontSize: 'clamp(2.75rem, 13vw, 6.5rem)' }}
+          >
+            {f === -1 ? (
+              <span className="title-bold">{title.split('').map(renderLetter)}</span>
+            ) : (
+              <>
+                <span className="title-bold">{title.slice(0, f).split('').map(renderLetter)}</span>
+                <span className="title-serif title-serif-f">{renderLetter(title[f], f)}</span>
+                <span className="title-serif">
+                  {title.slice(f + 1).split('').map((l, i) => renderLetter(l, f + 1 + i))}
+                </span>
+              </>
+            )}
+          </span>
+
+          {/* Blok nama: terbuka mulus dari tengah */}
+          <motion.span
+            variants={{
+              hidden: { clipPath: 'inset(0 50% 0 50%)', scale: 0.9 },
+              show: {
+                clipPath: 'inset(0 0% 0 0%)',
+                scale: 1,
+                transition: { duration: 1.1, delay: 1.3, ease: SMOOTH_EASE },
+              },
+            }}
+            className="relative inline-block max-w-full overflow-hidden bg-accent px-3 py-1 leading-tight text-[#111111] shadow-xl shadow-black/20"
+            style={{ fontSize: 'clamp(1rem, 5vw, 3rem)' }}
+          >
+            {words.map((word, w) => (
+              <span key={w}>
+                <span className="inline-block whitespace-nowrap">
+                  {word.split('').map((letter) => {
+                    const i = n++;
+                    return (
+                      <motion.span key={i} custom={i} variants={NAME_LETTER} className="inline-block">
+                        {letter}
+                      </motion.span>
+                    );
+                  })}
+                </span>
+                {w < words.length - 1 && ' '}
+              </span>
+            ))}
+
+            {/* Pantulan cahaya lembut */}
+            <motion.span
+              className="pointer-events-none absolute inset-y-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/55 to-transparent"
+              initial={{ left: '-50%' }}
+              animate={{ left: '150%' }}
+              transition={{ duration: 4.5, delay: 3.5, repeat: Infinity, repeatDelay: 3, ease: [0.45, 0, 0.55, 1] }}
+            />
+          </motion.span>
+        </motion.div>
+        </motion.div>
+      </motion.h1>
+    </MotionConfig>
+  );
+}
+
 export function Hero() {
   const { language, t } = useLanguage();
   const config = language === 'id' ? APP_CONFIG : APP_CONFIG_EN;
@@ -145,7 +236,7 @@ export function Hero() {
       {/* Background Animasi Pantai Tropis */}
       <Suspense fallback={null}><BeachBackground /></Suspense>
 
-      {/* Transisi menyatu mulus ke halaman/section berikutnya (About) */}
+      {/* Transisi mulus ke section About */}
       <div
         className="absolute bottom-0 left-0 right-0 pointer-events-none z-[2]"
         style={{
@@ -155,7 +246,7 @@ export function Hero() {
         }}
       />
 
-      {/* Atmospheric subtle readability overlay */}
+      {/* Lapisan gelap tipis supaya teks mudah dibaca */}
       <div
         className="absolute inset-0 pointer-events-none z-[1]"
         style={{
@@ -171,21 +262,7 @@ export function Hero() {
           transition={{ duration: 0.8, ease: SMOOTH_EASE }}
           className="relative z-20 w-full min-w-0 lg:z-auto lg:col-span-12 max-w-4xl lg:mx-auto lg:text-center"
         >
-          {/* Judul besar: Portofolio + nama */}
-          <h1 className="font-black tracking-tighter mb-6 flex flex-col items-start gap-1 lg:items-center">
-            <span
-              className="max-w-full leading-[0.9] text-surface-white break-words drop-shadow-[0_4px_16px_rgba(2,20,50,0.55)]"
-              style={{ fontSize: 'clamp(2.75rem, 13vw, 6.5rem)' }}
-            >
-              <PortfolioTitle text={t('Portofolio', 'Portfolio')} />
-            </span>
-            <span
-              className="max-w-full leading-tight text-[#111111] bg-accent px-3 py-1 mt-1 inline-block break-words shadow-lg shadow-accent/25"
-              style={{ fontSize: 'clamp(1rem, 5vw, 3rem)' }}
-            >
-              {config.personal.name.toUpperCase()}
-            </span>
-          </h1>
+          <HeroTitle title={t('Portofolio', 'Portfolio')} name={config.personal.name} />
 
           {/* Tagline singkat */}
           <p className="text-surface-white text-lg md:text-xl font-medium max-w-xl mb-12 leading-relaxed lg:mx-auto drop-shadow-[0_2px_8px_rgba(2,20,50,0.65)]">
