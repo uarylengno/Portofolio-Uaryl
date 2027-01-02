@@ -873,14 +873,7 @@ const Rock: React.FC<{
 };
 
 // Serumpun rumput: banyak helai meruncing, warna beragam, bertulang tengah
-// Angin untuk tanaman rendah: tiap lapisan miring dari pangkalnya (y = 0)
-function useSway(phase: number, amount: number) {
-  const root = useRef<SVGGElement>(null);
-  return root;
-}
-
 const Grass: React.FC<{ x: number; y: number; s?: number }> = ({ x, y, s = 1 }) => {
-  const sway = useSway(x * 0.01, 9);
   const rnd = rockRandom(Math.round(x * 7 + y));
   const blades = Array.from({ length: 28 }, (_, i) => {
         const a = (rnd() - 0.5) * 120;
@@ -899,7 +892,7 @@ const Grass: React.FC<{ x: number; y: number; s?: number }> = ({ x, y, s = 1 }) 
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <ellipse rx="44" ry="9" fill="url(#bb-ao)" />
-      <g ref={sway}>
+      <g>
         {[0, 1, 2, 3].map((layer) => (
           <g key={layer} data-layer="">
             {blades.slice(layer * 7, layer * 7 + 7)}
@@ -1053,7 +1046,6 @@ const LEAF_COLORS = ["#163d17", "#1f5220", "#2c6a27", "#3d8430", "#549c39", "#72
 const Bush: React.FC<{ x: number; y: number; s?: number; seed: number }> = ({ x, y, s = 1, seed }) => {
   const rnd = rockRandom(seed);
   const narrow = seed % 2 === 1; // sebagian berdaun panjang
-  const sway = useSway(seed * 0.9, 3.4);
   // kelompok daun di dalam kubah, diurutkan dari yang belakang ke depan
   const clusters = Array.from({ length: 62 }, (_, i) => {
     const depth = i / 61;
@@ -1102,7 +1094,7 @@ const Bush: React.FC<{ x: number; y: number; s?: number; seed: number }> = ({ x,
       <path d="M-42 2 C -46 -22 -24 -36 -4 -34 C 22 -40 46 -20 42 2 C 20 10 -20 10 -42 2Z" fill="#12310f" opacity="0.85" />
       {/* ranting */}
       <path d="M-4 4 Q -10 -10 -28 -20 M0 4 Q 0 -16 -6 -30 M4 4 Q 12 -12 30 -24 M2 4 Q 16 -2 40 -8 M-4 4 Q -20 -2 -40 -6" fill="none" stroke="#6b5230" strokeWidth="2.4" strokeLinecap="round" />
-      <g ref={sway}>
+      <g>
         {[0, 1, 2, 3].map((layer) => (
           <g key={layer} data-layer="">
             {leaves.slice(layer * 16, layer * 16 + 16)}
@@ -1940,7 +1932,6 @@ function stepRig(rig: Rig, k: number, rush = 0, kick = 0) {
   const hx = follow(rig, "hx", hx0 + idle * 1.2 + lean * 0.25 + pull * 3, dt, 7.5, 0.62);
   const hy = follow(rig, "hy", hy0 + breath * 1.1 + idle * 0.8 - tug * 4 - pull * 2, dt, 7.5, 0.62);
   const angle = follow(rig, "angle", (c >= 8.4 && c < 12.1 ? angle0 : angle0 * calm + 252 * rush) + idle * 2.2 + (tug * 7 + pull * 11) * calm, dt, 7, 0.5);
-  const hand = [hx, hy];
   const hatHold = smooth(0.2, 0.85, rush); // tangan jauh memegangi caping
 
   // kaki menumpu: lutut mengikuti condong badan, kaki maju saat perahu dipacu
@@ -2951,15 +2942,6 @@ const Starfish: React.FC<{ x: number; y: number }> = ({ x, y }) => (
     <path d="M-30 6h2 M22 14h2.5 M30 -9h2 M-8 27h2 M-16 -20h1.5 M9 -30h2" stroke="#f8dcae" strokeWidth="2" strokeLinecap="round" />
   </g>
 );
-
-// tulang daun besar: [pangkal x, y, lengkung x, y, ujung x, y]
-const BIG_LEAF_VEINS = [
-  [0, -90, 5, -330, -55, -515],
-  [30, -95, -110, -235, -305, -232],
-  [-30, -4, -80, -100, -182, -145],
-  [-322, -4, -318, -75, -292, -140],
-  [-230, -4, -262, -90, -194, -164],
-];
 
 const SUN_SCALE = 0.45;
 

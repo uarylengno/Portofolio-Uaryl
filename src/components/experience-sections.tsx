@@ -1803,7 +1803,7 @@ function useBookPages(edu: EducationData, story: SchoolStory, index: number, goT
       <h4 style={{ fontFamily: TITLE_FONT }} className="text-center text-lg font-extrabold uppercase tracking-[0.25em]">{t('Daftar Isi', 'Contents')}</h4>
       <span aria-hidden="true" className="mx-auto mb-6 mt-3 block h-px w-24 bg-[#b79b5a]" />
       <ol className="flex flex-1 flex-col justify-center gap-2 md:gap-5">
-        {contents.map((entry, n) => (
+        {contents.map((entry) => (
           <li key={entry.title}>
             <button
               type="button"
