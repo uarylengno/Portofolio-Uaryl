@@ -27,7 +27,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 // ============================================================
 function SectionTitle({ children, className }: { children: string; className: string }) {
   return (
-    <div className="text-center mb-20">
+    <div className="mb-10 text-center md:mb-20">
       <motion.h2
         aria-label={children}
         initial="hidden"
@@ -72,14 +72,14 @@ export function Skills() {
   ];
 
   return (
-    <section id="skills" className="py-20 md:py-32 px-6 bg-dark text-surface-white">
+    <section id="skills" className="py-14 md:py-32 px-5 md:px-6 bg-dark text-surface-white">
       <div className="max-w-7xl mx-auto">
         {/* Judul & deskripsi section */}
-        <div className="text-center mb-20">
+        <div className="mb-10 text-center md:mb-20">
           <h2 className="font-black text-4xl md:text-5xl lg:text-7xl tracking-tighter leading-none mb-6">
             SKILLS
           </h2>
-          <p className="text-xl text-surface-white/60 font-medium max-w-2xl mx-auto">
+          <p className="mx-auto max-w-2xl text-base font-medium text-surface-white/60 md:text-xl">
             {t(
               'Bidang dan perangkat yang saya gunakan atau pelajari melalui proyek aplikasi, website, dan desain.',
               'Areas and tools I use or study through app, website, and design projects.'
@@ -88,32 +88,49 @@ export function Skills() {
         </div>
 
         {/* Grid kartu kategori */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {skillCategories.map((cat) => (
-            <div
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+          {skillCategories.map((cat, c) => (
+            <motion.div
               key={cat.id}
-              className="bg-surface-white/5 border border-surface-white/10 rounded-3xl p-8 hover:bg-surface-white/10 transition-colors"
+              // kartu bangkit bergantian saat masuk layar, terangkat saat disorot
+              initial={{ opacity: 0, y: 60, rotateX: -30 }}
+              whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ type: 'spring', stiffness: 110, damping: 15, delay: c * 0.12 }}
+              whileHover={{ y: -8, transition: { duration: 0.25 } }}
+              style={{ transformPerspective: 900 }}
+              className="bg-surface-white/5 border border-surface-white/10 rounded-3xl p-5 md:p-8 hover:bg-surface-white/10 transition-colors"
             >
-              {/* Ikon kategori */}
-              <div className="w-14 h-14 bg-primary text-surface-white rounded-2xl flex items-center justify-center mb-8">
-                {cat.icon}
+              {/* Ikon dan nama kategori: sebaris di HP, bertumpuk di layar lebar */}
+              <div className="mb-4 flex items-center gap-3 md:mb-6 md:block">
+                <motion.div
+                  initial={{ scale: 0, rotate: -120 }}
+                  whileInView={{ scale: 1, rotate: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 14, delay: 0.25 + c * 0.12 }}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-surface-white md:mb-8 md:h-14 md:w-14"
+                >
+                  {cat.icon}
+                </motion.div>
+                <h3 className="text-lg font-black tracking-tight md:text-xl">{cat.title}</h3>
               </div>
 
-              {/* Nama kategori */}
-              <h3 className="text-xl font-black tracking-tight mb-6">{cat.title}</h3>
-
               {/* Daftar skill (titik hijau dibuat lewat before:) */}
-              <ul className="space-y-3">
-                {cat.data.map((skill) => (
-                  <li
+              <ul className="flex flex-wrap gap-2 md:block md:space-y-3">
+                {cat.data.map((skill, n) => (
+                  <motion.li
                     key={skill}
-                    className="font-medium text-surface-white/80 flex items-center before:content-[''] before:w-1.5 before:h-1.5 before:bg-accent before:rounded-full before:mr-3"
+                    initial={{ opacity: 0, x: -16 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.35, delay: 0.35 + c * 0.12 + n * 0.06 }}
+                    className="flex items-center rounded-full bg-surface-white/10 px-3 py-1.5 text-sm font-medium text-surface-white/80 md:rounded-none md:bg-transparent md:p-0 md:text-base before:content-[''] before:w-1.5 before:h-1.5 before:bg-accent before:rounded-full before:mr-2 md:before:mr-3"
                   >
                     {skill}
-                  </li>
+                  </motion.li>
                 ))}
               </ul>
-            </div>
+            </motion.div>
           ))}
         </div>
       </div>
@@ -153,14 +170,457 @@ const EXPERIENCE_THEMES = [
   },
 ];
 
+// ---------- Detail pengalaman: berkas di dalam map ----------
+const FOLDER_SOUND = true; // ubah ke false jika tidak ingin ada suara kertas
+
+type ExperienceData = {
+  role: string;
+  company: string;
+  year: string;
+  description: string;
+  tasks?: string[]; // opsional, bisa diisi di appConfig
+  skills?: string[]; // opsional
+  photos?: string[]; // opsional, contoh: ['/assets/images/kegiatan1.webp']
+};
+
+// Isi tambahan untuk popup. Dicocokkan otomatis dengan jabatan / tempat (lihat "match").
+// Ubah sesuai kegiatanmu yang sebenarnya. Data "tasks/skills/photos" di appConfig lebih diutamakan.
+const EXPERIENCE_DETAILS: { match: RegExp; tasks: Pair[]; skills: Pair[]; photos: string[] }[] = [
+  {
+    match: /hmj|kominfo|pdd|publikasi/i,
+    tasks: [
+      ['Publikasi kegiatan himpunan', 'Publicising association activities'],
+      ['Dekorasi acara', 'Event decoration'],
+      ['Dokumentasi kegiatan', 'Activity documentation'],
+    ],
+    skills: [['Desain grafis', 'Graphic design'], ['Kerja tim', 'Teamwork'], ['Dokumentasi', 'Documentation']],
+    photos: [],
+  },
+  {
+    match: /osis|student council/i,
+    tasks: [
+      ['Ikut berkontribusi dalam kegiatan sekolah', 'Contributing to school activities'],
+      ['Bekerja sama dengan anggota lain', 'Working with other members'],
+      ['Menjalankan tanggung jawab yang diberikan', 'Carrying out assigned duties'],
+    ],
+    skills: [['Kerja sama', 'Teamwork'], ['Tanggung jawab', 'Responsibility'], ['Komunikasi', 'Communication']],
+    photos: [],
+  },
+];
+
+// Suara kertas berdesir (kind 'paper') atau bunyi cap (kind 'stamp')
+function playFolderSound(kind: 'paper' | 'stamp') {
+  if (!FOLDER_SOUND || !window.AudioContext) return;
+  const audio = new AudioContext();
+  const length = kind === 'paper' ? 0.32 : 0.16;
+  const buffer = audio.createBuffer(1, Math.round(audio.sampleRate * length), audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    const k = i / data.length;
+    const envelope = kind === 'paper' ? Math.sin(Math.PI * k) * (1 - k) : Math.pow(1 - k, 4);
+    data[i] = (Math.random() * 2 - 1) * envelope;
+  }
+  const source = audio.createBufferSource();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  source.buffer = buffer;
+  filter.type = kind === 'paper' ? 'bandpass' : 'lowpass';
+  filter.frequency.value = kind === 'paper' ? 2600 : 320;
+  gain.gain.value = kind === 'paper' ? 0.28 : 0.9;
+  source.connect(filter);
+  filter.connect(gain);
+  gain.connect(audio.destination);
+  source.onended = () => audio.close();
+  source.start();
+}
+
+const FOLDER_PAPER = 'linear-gradient(#fffdf6, #f6f0df)';
+
+function ExperienceModal({
+  exp,
+  index,
+  origin,
+  onClosed,
+}: {
+  exp: ExperienceData;
+  index: number;
+  origin: HTMLElement; // kartu yang diklik: map terbang dari sini dan kembali ke sini
+  onClosed: () => void;
+}) {
+  const { t } = useLanguage();
+  const reduceMotion = useReducedMotion();
+  const theme = EXPERIENCE_THEMES[index % EXPERIENCE_THEMES.length];
+  const detail = EXPERIENCE_DETAILS.find((d) => d.match.test(`${exp.role} ${exp.company}`));
+  const tasks = exp.tasks ?? detail?.tasks.map((pair) => t(...pair)) ?? [];
+  const skills = exp.skills ?? detail?.skills.map((pair) => t(...pair)) ?? [];
+  const photos = exp.photos ?? detail?.photos ?? [];
+  const number = String(index + 1).padStart(2, '0');
+
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const folderRef = useRef<HTMLDivElement>(null);
+  const flapRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const docRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const running = useRef<Animation[]>([]);
+  const closing = useRef(false);
+  const generation = useRef(0); // berubah tiap kali dipasang ulang, agar urutan lama berhenti
+
+  // menjalankan satu gerakan dan menunggu sampai selesai
+  const move = (element: HTMLElement | null, frames: Keyframe[], options: KeyframeAnimationOptions) => {
+    if (!element) return Promise.resolve();
+    const animation = element.animate(frames, { fill: 'both', ...options });
+    running.current.push(animation);
+    return animation.finished.then(
+      () => undefined,
+      () => undefined,
+    );
+  };
+
+  // posisi map saat menempel di kartu asal
+  const atCard = () => {
+    const folder = folderRef.current!;
+    const card = origin.getBoundingClientRect();
+    const width = folder.offsetWidth;
+    const height = folder.offsetHeight;
+    const dx = card.left + card.width / 2 - window.innerWidth / 2;
+    const dy = card.top + card.height / 2 - window.innerHeight / 2;
+    return `translate(${dx}px, ${dy}px) scale(${card.width / width}, ${card.height / height})`;
+  };
+
+  // posisi lembar detail saat masih berupa kertas kecil yang keluar dari map
+  const atSheet = () => {
+    const doc = docRef.current!;
+    const sheet = sheetRef.current!;
+    const folder = folderRef.current!;
+    const dy = -folder.offsetHeight * 0.62;
+    return `translate(0px, ${dy}px) scale(${sheet.offsetWidth / doc.offsetWidth}, ${sheet.offsetHeight / doc.offsetHeight})`;
+  };
+
+  const revealContent = () => {
+    const run = generation.current;
+    const stale = () => generation.current !== run || closing.current;
+    docRef.current?.querySelectorAll<HTMLElement>('[data-reveal]').forEach((element, i) => {
+      move(element, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], {
+        duration: 420,
+        delay: 60 + i * 90,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      });
+    });
+    const clip = docRef.current?.parentElement?.querySelector<HTMLElement>('[data-clip]') ?? null;
+    move(clip, [{ opacity: 0, transform: 'translateY(-46px) rotate(-14deg)' }, { opacity: 1, transform: 'translateY(0) rotate(0deg)' }], {
+      duration: 420,
+      delay: 120,
+      easing: 'cubic-bezier(0.3, 1.5, 0.5, 1)',
+    });
+    // cap menghantam kertas, lalu kertasnya sedikit tersentak
+    const stamp = docRef.current?.querySelector<HTMLElement>('[data-stamp]') ?? null;
+    move(
+      stamp,
+      [
+        { opacity: 0, transform: 'scale(3.2) rotate(6deg)' },
+        { opacity: 1, transform: 'scale(0.9) rotate(-13deg)', offset: 0.7 },
+        { opacity: 0.92, transform: 'scale(1) rotate(-11deg)' },
+      ],
+      { duration: 380, delay: 520, easing: 'cubic-bezier(0.6, 0, 0.8, 0.4)' },
+    ).then(() => {
+      if (stale()) return;
+      playFolderSound('stamp');
+      move(dialogRef.current, [{ transform: 'translateY(0)' }, { transform: 'translateY(5px)' }, { transform: 'translateY(-2px)' }, { transform: 'translateY(0)' }], {
+        duration: 220,
+      });
+    });
+  };
+
+  const open = async () => {
+    const doc = docRef.current;
+    if (!doc) return;
+    const run = generation.current;
+    const stale = () => generation.current !== run || closing.current;
+    if (reduceMotion) {
+      folderRef.current!.style.display = 'none';
+      return;
+    }
+    origin.style.visibility = 'hidden';
+    move(backdropRef.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+    move(doc.parentElement, [{ opacity: 0 }, { opacity: 0 }], { duration: 1 });
+    // 1. map terangkat dari halaman dan terbang ke tengah
+    await move(
+      folderRef.current,
+      [
+        { transform: atCard() },
+        { transform: 'translate(0px, -26px) scale(1.06) rotate(-3deg) rotateX(6deg)', offset: 0.7 },
+        { transform: 'translate(0px, 40px) scale(1) rotate(0deg) rotateX(12deg)' },
+      ],
+      { duration: 620, easing: 'cubic-bezier(0.3, 0.6, 0.2, 1)' },
+    );
+    if (stale()) return;
+    // 2. sampul map dibuka, sedikit memantul
+    playFolderSound('paper');
+    await move(
+      flapRef.current,
+      [
+        { transform: 'translateZ(14px) rotateX(0deg)' },
+        { transform: 'translateZ(14px) rotateX(-66deg)', offset: 0.75 },
+        { transform: 'translateZ(14px) rotateX(-57deg)' },
+      ],
+      { duration: 440, easing: 'cubic-bezier(0.4, 0.1, 0.3, 1)' },
+    );
+    if (stale()) return;
+    // 3. kertas ditarik keluar
+    await move(
+      sheetRef.current,
+      [{ transform: 'translateZ(6px) translateY(0)' }, { transform: `translateZ(6px) translateY(${-folderRef.current!.offsetHeight * 0.62}px)` }],
+      { duration: 400, easing: 'cubic-bezier(0.45, 0, 0.25, 1)' },
+    );
+    if (stale()) return;
+    // 4. kertas maju ke depan dan membesar, map turun
+    playFolderSound('paper');
+    move(sheetRef.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 90 });
+    move(doc.parentElement, [{ opacity: 0 }, { opacity: 1 }], { duration: 120 });
+    move(folderRef.current, [{ opacity: 1 }, { opacity: 0, transform: 'translate(0px, 60vh) scale(0.9) rotate(5deg) rotateX(12deg)' }], {
+      duration: 560,
+      delay: 80,
+      easing: 'cubic-bezier(0.5, 0, 0.75, 0.4)',
+    });
+    revealContent();
+    await move(doc, [{ transform: atSheet() }, { transform: 'translate(0px, -12px) scale(1.015) rotate(0.6deg)', offset: 0.8 }, { transform: 'none' }], {
+      duration: 560,
+      easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)',
+    });
+  };
+
+  const close = async () => {
+    if (closing.current) return;
+    closing.current = true;
+    const run = generation.current;
+    const stale = () => generation.current !== run;
+    const doc = docRef.current;
+    if (reduceMotion || !doc || !folderRef.current) {
+      onClosed();
+      return;
+    }
+    // hentikan gerakan pembuka yang mungkin belum selesai
+    running.current.forEach((animation) => animation.cancel());
+    running.current = [];
+    const height = folderRef.current.offsetHeight;
+    const opened = 'translateZ(14px) rotateX(-57deg)';
+    const resting = 'translate(0px, 40px) scale(1) rotate(0deg) rotateX(12deg)';
+    move(flapRef.current, [{ transform: opened }, { transform: opened }], { duration: 1 });
+    move(sheetRef.current, [{ opacity: 0 }, { opacity: 0 }], { duration: 1 });
+    const clip = doc.parentElement?.querySelector<HTMLElement>('[data-clip]') ?? null;
+    move(clip, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-46px) rotate(-14deg)' }], { duration: 180 });
+    playFolderSound('paper');
+    move(folderRef.current, [{ opacity: 0, transform: 'translate(0px, 60vh) rotateX(12deg)' }, { opacity: 1, transform: resting }], {
+      duration: 380,
+      easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+    });
+    // lembar detail mengecil kembali menjadi kertas
+    await move(doc, [{ transform: 'none' }, { transform: atSheet() }], { duration: 400, easing: 'cubic-bezier(0.5, 0, 0.3, 1)' });
+    if (stale()) return;
+    move(doc.parentElement, [{ opacity: 1 }, { opacity: 0 }], { duration: 80 });
+    await move(
+      sheetRef.current,
+      [
+        { opacity: 1, transform: `translateZ(6px) translateY(${-height * 0.62}px)` },
+        { opacity: 1, transform: 'translateZ(6px) translateY(0)' },
+      ],
+      { duration: 300, easing: 'cubic-bezier(0.5, 0, 0.3, 1)' },
+    );
+    if (stale()) return;
+    await move(flapRef.current, [{ transform: opened }, { transform: 'translateZ(14px) rotateX(0deg)' }], {
+      duration: 300,
+      easing: 'cubic-bezier(0.6, 0, 0.7, 1)',
+    });
+    if (stale()) return;
+    move(backdropRef.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 480 });
+    await move(folderRef.current, [{ transform: resting }, { transform: atCard() }], {
+      duration: 500,
+      easing: 'cubic-bezier(0.5, 0, 0.2, 1)',
+    });
+    if (!stale()) onClosed();
+  };
+
+  // kunci scroll, jalankan pembukaan, dan kembalikan semuanya saat ditutup
+  useLayoutEffect(() => {
+    generation.current += 1;
+    closing.current = false;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialogRef.current?.focus({ preventScroll: true });
+    open();
+
+    return () => {
+      generation.current += 1;
+      running.current.forEach((animation) => animation.cancel());
+      running.current = [];
+      document.body.style.overflow = previousOverflow;
+      origin.style.visibility = '';
+      origin.focus({ preventScroll: true });
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const heading = 'mb-2 text-xs font-black uppercase tracking-[0.2em] text-[#8a7a56]';
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={exp.role}
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden px-4 pb-4 pt-16 md:p-6"
+      style={{ perspective: 1400 }}
+      onClick={close}
+    >
+      <div ref={backdropRef} className="absolute inset-0" style={{ background: 'radial-gradient(circle at center, rgba(20,26,66,0.95), rgba(3,4,12,0.985) 80%)' }} />
+
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          close();
+        }}
+        aria-label={t('Tutup', 'Close')}
+        className="absolute right-4 top-3 z-30 rounded-full bg-white/15 p-2.5 text-white transition-colors hover:bg-white/30 md:top-4"
+      >
+        <X size={22} />
+      </button>
+
+      {/* lembar detail */}
+      <div ref={dialogRef} tabIndex={-1} className="relative z-20 w-full max-w-xl outline-none" onClick={(e) => e.stopPropagation()}>
+        <div className="relative">
+          <svg data-clip aria-hidden="true" viewBox="0 0 24 60" className="pointer-events-none absolute -top-5 left-7 z-10 h-16 w-7 drop-shadow-md" fill="none">
+            <path d="M7 16 V44 a6 6 0 0 0 12 0 V12 a9 9 0 0 0 -18 0 V42" stroke="#9aa3b2" strokeWidth="2.6" strokeLinecap="round" />
+          </svg>
+          <div
+            ref={docRef}
+            className="relative max-h-[calc(100svh-90px)] overflow-y-auto overflow-x-hidden rounded-xl px-6 pb-6 pt-10 text-left text-[#2b2416] shadow-[0_30px_70px_-20px_rgba(0,0,0,0.8)] md:max-h-[calc(100svh-60px)] md:px-10"
+            style={{ backgroundImage: FOLDER_PAPER }}
+          >
+            <p data-reveal className="mb-3 border-b-2 border-dashed border-[#d6c492] pb-3 text-[11px] font-black uppercase tracking-[0.25em] text-[#8a7a56]">
+              {t('Berkas pengalaman', 'Experience file')} · No. {number}
+            </p>
+            <h3 data-reveal className="break-words text-2xl font-black leading-tight tracking-tight md:text-3xl">{exp.role}</h3>
+            <div className="mb-5 mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+              <p data-reveal className="font-bold text-primary">{exp.company}</p>
+              <span
+                data-stamp
+                className="ml-auto inline-block rounded-lg border-[3px] border-double border-red-700 px-4 py-1.5 text-sm font-black uppercase tracking-widest text-red-700 mix-blend-multiply"
+                style={{ transform: 'rotate(-11deg)' }}
+              >
+                {exp.year}
+              </span>
+            </div>
+
+            <div data-reveal>
+              <h4 className={heading}>{t('Ringkasan', 'Summary')}</h4>
+              <p className="text-base font-medium leading-7">{exp.description}</p>
+            </div>
+
+            {tasks.length > 0 && (
+              <div data-reveal className="mt-6">
+                <h4 className={heading}>{t('Yang aku kerjakan', 'What I do')}</h4>
+                <ul className="space-y-2">
+                  {tasks.map((task) => (
+                    <li key={task} className="flex items-start gap-3 border-b border-[#e7dab5] pb-2 font-medium">
+                      <svg aria-hidden="true" viewBox="0 0 16 16" className="mt-1 h-4 w-4 shrink-0" fill="none">
+                        <rect x="1" y="1" width="14" height="14" rx="3" stroke="#b79b5a" strokeWidth="1.5" />
+                        <path d="M4 8.5 7 11.5 12.5 4.5" stroke="#1e2a6b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      <span>{task}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {skills.length > 0 && (
+              <div data-reveal className="mt-6">
+                <h4 className={heading}>{t('Kemampuan terasah', 'Skills sharpened')}</h4>
+                <div className="flex flex-wrap gap-2">
+                  {skills.map((skill) => (
+                    <span key={skill} className="rounded-full border border-[#b79b5a] px-3 py-1 text-xs font-bold text-[#6b5520]">
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {photos.length > 0 && (
+              <div data-reveal className="mt-7 grid grid-cols-2 gap-4">
+                {photos.map((photo, i) => (
+                  <div key={photo} className={`bg-white p-1.5 pb-5 shadow-lg ${i % 2 ? 'rotate-2' : '-rotate-2'}`}>
+                    <img src={photo} alt={`${exp.role} ${i + 1}`} className="aspect-[4/3] w-full object-cover" />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* map yang terbang, terbuka, dan mengeluarkan kertas */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" style={{ perspective: 1400 }}>
+        <div ref={folderRef} className="relative h-[200px] w-[290px] shrink-0 sm:h-[230px] sm:w-[340px]" style={{ transformStyle: 'preserve-3d' }}>
+          {/* sisi belakang map beserta tabnya */}
+          <div className="absolute inset-0" style={{ filter: 'brightness(0.72)' }}>
+            <div className={`absolute -top-5 left-0 h-9 w-32 rounded-t-xl ${theme.bg}`} />
+            <div className={`absolute inset-0 rounded-2xl rounded-tl-none ring-1 ring-white/30 ${theme.bg}`} />
+          </div>
+          {/* kertas lain yang ikut mengintip */}
+          {[-3, 2.5].map((tilt) => (
+            <div
+              key={tilt}
+              className="absolute inset-x-6 bottom-2 top-2 rounded-lg shadow"
+              style={{ backgroundImage: FOLDER_PAPER, transform: `translateZ(3px) rotate(${tilt}deg)` }}
+            />
+          ))}
+          {/* kertas utama */}
+          <div
+            ref={sheetRef}
+            className="absolute inset-x-5 bottom-2 top-3 rounded-lg p-4 shadow-lg"
+            style={{ backgroundImage: FOLDER_PAPER, transform: 'translateZ(6px)' }}
+          >
+            <span className="mb-3 block h-3 w-2/3 rounded bg-[#1e2a6b]/70" />
+            {[100, 92, 96, 70].map((width) => (
+              <span key={width} className="mb-2 block h-1.5 rounded bg-[#d6c492]" style={{ width: `${width}%` }} />
+            ))}
+          </div>
+          {/* sampul depan map, berengsel di bawah */}
+          <div ref={flapRef} className="absolute inset-x-0 bottom-0 top-8" style={{ transformOrigin: 'center bottom', transform: 'translateZ(14px)' }}>
+            <div className={`flex h-full w-full flex-col justify-end overflow-hidden rounded-2xl p-5 shadow-[0_-6px_18px_rgba(0,0,0,0.25)] ring-1 ring-white/25 ${theme.bg}`}>
+              <span className={`absolute right-4 top-2 text-5xl font-black italic opacity-15 ${theme.title}`}>{number}</span>
+              <span className={`line-clamp-2 text-lg font-black leading-tight ${theme.title}`}>{exp.role}</span>
+              <span className={`mt-1 truncate text-sm font-bold ${theme.company}`}>{exp.company}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 // Satu kartu pengalaman berbentuk folder
 function ExperienceCard({
   exp,
   index,
+  onOpen,
+  className = '',
 }: {
-  exp: { role: string; company: string; year: string; description: string };
+  className?: string;
+  exp: ExperienceData;
   index: number;
+  onOpen: (card: HTMLElement) => void;
 }) {
+  const { t } = useLanguage();
+  const cardRef = useRef<HTMLDivElement>(null);
   // Pilih tema sesuai urutan kartu
   const theme = EXPERIENCE_THEMES[index % EXPERIENCE_THEMES.length];
   const isLeft = index % 2 === 0;
@@ -194,8 +654,26 @@ function ExperienceCard({
       whileInView={{ opacity: 1, y: 0, x: 0, rotate: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.2 }}
       transition={{ type: 'spring', stiffness: 80, damping: 13, delay: (index % 2) * 0.15 }}
-      className="relative h-full"
+      className={`relative h-full ${className}`}
     >
+      <div
+        ref={cardRef}
+        role="button"
+        tabIndex={0}
+        aria-haspopup="dialog"
+        aria-label={`${exp.role}, ${exp.company}`}
+        onClick={() => {
+          resetPointer();
+          onOpen(cardRef.current!);
+        }}
+        onKeyDown={(e: React.KeyboardEvent) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onOpen(cardRef.current!);
+          }
+        }}
+        className="h-full cursor-pointer rounded-3xl outline-none focus-visible:ring-4 focus-visible:ring-accent/60"
+      >
       <motion.div
         onPointerMove={handlePointerMove}
         onPointerLeave={resetPointer}
@@ -224,7 +702,7 @@ function ExperienceCard({
 
         {/* Badan folder */}
         <div
-          className={`relative z-10 flex h-full flex-col overflow-hidden rounded-3xl rounded-tl-none border border-white/10 p-8 shadow-lg ${theme.bg}`}
+          className={`relative z-10 flex h-full flex-col overflow-hidden rounded-3xl rounded-tl-none border border-white/10 p-6 shadow-lg md:p-8 ${theme.bg}`}
         >
           <motion.div
             aria-hidden="true"
@@ -237,13 +715,13 @@ function ExperienceCard({
           <motion.span
             aria-hidden="true"
             variants={{ hover: { scale: 1.15, rotate: -8 } }}
-            className={`pointer-events-none absolute -bottom-6 right-3 text-8xl font-black italic opacity-10 ${theme.title}`}
+            className={`pointer-events-none absolute right-4 top-3 text-5xl font-black italic opacity-10 md:text-6xl ${theme.title}`}
           >
             {String(index + 1).padStart(2, '0')}
           </motion.span>
 
-          <div className="relative mb-4 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div>
+          <div className="relative mb-4 flex flex-col gap-4">
+            <div className="pr-14 md:pr-16">
               <h4 className={`break-words text-xl font-black tracking-tight sm:text-2xl ${theme.title}`}>{exp.role}</h4>
               <p className={`mt-1 font-bold ${theme.company}`}>{exp.company}</p>
             </div>
@@ -268,8 +746,16 @@ function ExperienceCard({
           >
             {exp.description}
           </motion.p>
+
+          {/* petunjuk bahwa map bisa dibuka */}
+          <span className={`relative mt-5 flex w-fit items-center gap-1.5 text-xs font-black uppercase tracking-wider ${theme.title}`}>
+            <BookOpen size={15} />
+            {t('Buka berkas', 'Open file')}
+            <ChevronRight size={15} />
+          </span>
         </div>
       </motion.div>
+      </div>
     </motion.div>
   );
 }
@@ -282,10 +768,10 @@ function ScrollingWords({ text }: { text: string }) {
   const x = useTransform(scrollYProgress, [0, 1], ['0%', '-35%']);
 
   return (
-    <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-6 -z-10 overflow-hidden">
+    <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1 -z-10 overflow-hidden md:top-6">
       <motion.p
         style={{ x: reduceMotion ? 0 : x }}
-        className="w-max whitespace-nowrap text-8xl font-black italic tracking-tighter text-white/10 md:text-[10rem]"
+        className="w-max whitespace-nowrap text-7xl font-black italic tracking-tighter text-white/10 md:text-[10rem]"
       >
         {`${text} • `.repeat(5)}
       </motion.p>
@@ -297,9 +783,12 @@ export function Experience() {
   const { language } = useLanguage();
   const config = language === 'id' ? APP_CONFIG : APP_CONFIG_EN;
 
+  // berkas yang sedang dibuka (null = tidak ada)
+  const [opened, setOpened] = useState<{ index: number; card: HTMLElement } | null>(null);
+
   return (
     <MotionConfig reducedMotion="user">
-    <section id="experience" className="relative isolate overflow-hidden py-20 md:py-32 px-6 bg-primary">
+    <section id="experience" className="relative isolate overflow-hidden py-14 md:py-32 px-5 md:px-6 bg-primary">
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute -left-32 top-1/4 h-80 w-80 rounded-full bg-accent/20 blur-3xl"
@@ -317,12 +806,29 @@ export function Experience() {
         <SectionTitle className="text-surface-white">EXPERIENCE</SectionTitle>
 
         {/* Grid kartu pengalaman: 1 kolom di HP, 2 kolom di layar lebar */}
-        <div className="grid grid-cols-1 gap-12 md:grid-cols-2 md:gap-x-8">
+        <div className="grid grid-cols-1 gap-9 md:grid-cols-2 md:gap-x-8 md:gap-y-12">
           {config.experience.map((exp, i) => (
-            <ExperienceCard key={i} exp={exp} index={i} />
+            <ExperienceCard
+              key={i}
+              exp={exp}
+              index={i}
+              onOpen={(card) => setOpened({ index: i, card })}
+              className={
+                i === config.experience.length - 1 && i % 2 === 0 ? 'md:col-span-2 md:mx-auto md:w-[calc(50%-1rem)]' : ''
+              }
+            />
           ))}
         </div>
       </div>
+
+      {opened && config.experience[opened.index] && (
+        <ExperienceModal
+          exp={config.experience[opened.index]}
+          index={opened.index}
+          origin={opened.card}
+          onClosed={() => setOpened(null)}
+        />
+      )}
     </section>
     </MotionConfig>
   );
@@ -344,7 +850,7 @@ function SchoolLogo({ src, name, index }: { src?: string; name: string; index: n
       <motion.div
         whileHover={{ scale: 1.1, rotate: index % 2 === 0 ? 3 : -3 }}
         transition={{ type: 'spring', stiffness: 380, damping: 16 }}
-        className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-primary text-surface-white font-black text-2xl md:text-3xl flex items-center justify-center shrink-0 shadow-sm"
+        className="w-14 h-14 md:w-20 md:h-20 rounded-2xl bg-primary text-surface-white font-black text-2xl md:text-3xl flex items-center justify-center shrink-0 shadow-sm"
       >
         {name.trim().charAt(0).toUpperCase()}
       </motion.div>
@@ -355,7 +861,7 @@ function SchoolLogo({ src, name, index }: { src?: string; name: string; index: n
     <motion.div
       whileHover={{ scale: 1.1, rotate: index % 2 === 0 ? 3 : -3 }}
       transition={{ type: 'spring', stiffness: 380, damping: 16 }}
-      className={`w-16 h-16 md:w-20 md:h-20 rounded-2xl flex items-center justify-center shrink-0 transition-all duration-300 relative overflow-hidden ${
+      className={`w-14 h-14 md:w-20 md:h-20 rounded-2xl flex items-center justify-center shrink-0 transition-all duration-300 relative overflow-hidden ${
         transparentLogo
           ? ''
           : 'bg-surface-white border border-gray-200/80 shadow-xs group-hover:border-primary/40 group-hover:shadow-md p-2.5'
@@ -797,7 +1303,9 @@ function fitPage(body: HTMLElement, start = 1) {
   if (!content) return start;
   let zoom = start;
   content.style.zoom = String(zoom);
-  while (body.scrollHeight > body.clientHeight + 1 && zoom > 0.72) {
+  // di layar pendek huruf tidak dikecilkan banyak: lebih baik digulir daripada tak terbaca
+  const smallest = body.clientHeight < 300 ? 0.9 : 0.72;
+  while (body.scrollHeight > body.clientHeight + 1 && zoom > smallest) {
     zoom -= 0.02;
     content.style.zoom = String(zoom);
   }
@@ -840,7 +1348,7 @@ function Paper({
       }`}
       style={{ backgroundImage: PAPER, fontFamily: BODY_FONT }}
     >
-      <div ref={bodyRef} data-page-body className="min-h-0 flex-1 overflow-y-auto px-6 pb-3 pt-8 max-md:pr-14 sm:px-9">{children}</div>
+      <div ref={bodyRef} data-page-body className="min-h-0 flex-1 overflow-y-auto px-6 pb-3 pt-8 sm:px-9">{children}</div>
       <p className={`shrink-0 px-8 pb-3 text-xs italic text-[#8a7a56] ${side === 'left' ? 'text-left' : 'text-right'}`}>
         {number ?? ''}
       </p>
@@ -1141,9 +1649,9 @@ function FoldPage({
 
 // Layar lebar menampilkan dua halaman, HP satu halaman
 function useWideScreen() {
-  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 768px) and (min-height: 500px)').matches);
   useEffect(() => {
-    const query = window.matchMedia('(min-width: 768px)');
+    const query = window.matchMedia('(min-width: 768px) and (min-height: 500px)');
     const update = () => setWide(query.matches);
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
@@ -1942,7 +2450,7 @@ function Book({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="flex w-full max-w-5xl flex-col items-center gap-4 [--book-h:min(calc(100svh_-_140px),620px)] md:[--book-h:min(calc(100svh_-_108px),620px)]"
+      className="flex w-full max-w-5xl flex-col items-center gap-4 [--book-h:min(calc(100svh_-_140px),620px)] md:[--book-h:min(calc(100svh_-_108px),620px)] [@media(max-height:499px)]:![--book-h:calc(100svh_-_100px)]"
     >
       {/* Buku: saat tertutup digeser agar tetap di tengah, lalu bergeser ketika dibuka */}
       <motion.div
@@ -1958,7 +2466,7 @@ function Book({
         }}
         className="relative h-[var(--book-h)] w-full"
         // lebar mengikuti tinggi agar tiap halaman berbanding 0,7 seperti buku asli
-        style={{ maxWidth: `calc(var(--book-h) * ${wide ? 1.4 : 0.69})`, transformPerspective: 1800, touchAction: 'pan-y' }}
+        style={{ maxWidth: `calc(var(--book-h) * ${wide ? 1.4 : window.innerHeight < 500 ? 1.7 : 0.69})`, transformPerspective: 1800, touchAction: 'pan-y' }}
       >
         <div ref={boxRef} className="relative h-full w-full" style={{ perspective: 2200 }}>
           {/* halaman bayangan (tak terlihat) untuk menentukan ukuran huruf bersama */}
@@ -2118,8 +2626,8 @@ function StoryModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={requestClose}
-          className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden px-4 pb-4 pt-16 outline-none md:p-4"
-          style={{ background: 'radial-gradient(circle at center, rgba(60,42,20,0.88), rgba(5,5,12,0.95) 75%)' }}
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden px-4 pb-4 pt-16 outline-none md:p-4 [@media(max-height:499px)]:!p-2"
+          style={{ background: 'radial-gradient(circle at center, rgba(48,34,17,0.965), rgba(5,5,12,0.99) 75%)' }}
         >
           <button
             type="button"
@@ -2223,17 +2731,17 @@ function EducationItem({
           />
 
           {/* Kiri: logo + sekolah, jurusan, prestasi */}
-          <div className="flex flex-col min-[400px]:flex-row items-start gap-4 sm:gap-5 min-w-0 relative z-10">
+          <div className="relative z-10 flex min-w-0 flex-col items-start gap-4 sm:gap-5 md:flex-row">
             <SchoolLogo src={edu.logo} name={edu.school} index={index} />
 
             <div className="min-w-0">
-              <h4 className="font-black text-xl sm:text-2xl md:text-3xl text-dark tracking-tight mb-2 break-words group-hover:text-primary transition-colors duration-300">
+              <h4 className="font-black text-lg sm:text-2xl md:text-3xl text-dark tracking-tight mb-2 break-words group-hover:text-primary transition-colors duration-300">
                 {edu.school}
               </h4>
 
               {/* Jurusan (hanya tampil jika ada) */}
               {edu.major && (
-                <p className="text-lg sm:text-xl text-primary font-bold mb-4 break-words">
+                <p className="text-base sm:text-xl text-primary font-bold mb-3 sm:mb-4 break-words">
                   {edu.major}
                 </p>
               )}
@@ -2263,10 +2771,11 @@ function EducationItem({
           {/* Kanan: tag tahun dengan animasi scale & status aktif */}
           <motion.div
             whileHover={{ scale: 1.08 }}
-            className="md:text-right shrink-0 relative z-10"
+            // di HP tahun diletakkan sejajar dengan logo, di pojok kanan atas
+            className="z-10 shrink-0 max-md:absolute max-md:right-3 max-md:top-[26px] max-md:sm:right-8 max-md:sm:top-[42px] md:relative md:text-right"
           >
             <div
-              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full font-bold text-xs sm:text-sm tracking-wider shadow-sm transition-all duration-300 ${
+              className={`inline-flex items-center gap-2 px-3 py-1.5 md:px-5 md:py-2 rounded-full font-bold text-xs sm:text-sm tracking-wider shadow-sm transition-all duration-300 ${
                 isCurrent
                   ? 'bg-dark text-surface-white group-hover:bg-primary'
                   : 'bg-dark text-surface-white group-hover:bg-primary/90'
@@ -2299,10 +2808,11 @@ export function Education() {
   const { scrollYProgress } = useScroll({ target: timelineRef, offset: ['start 65%', 'end 65%'] });
   const progress = useSpring(scrollYProgress, { stiffness: 90, damping: 22 });
   const capTop = useTransform(progress, [0, 1], ['0%', '100%']);
+  const capOpacity = useTransform(progress, [0, 0.05], [0, 1]); // topi tidak menimpa titik pertama
 
   return (
     <MotionConfig reducedMotion="user">
-    <section id="education" className="relative isolate overflow-hidden py-20 md:py-32 px-4 sm:px-6 bg-surface-white border-t border-gray-100">
+    <section id="education" className="relative isolate overflow-hidden py-14 md:py-32 px-4 sm:px-6 bg-surface-white border-t border-gray-100">
       {/* Background ambient orbs beranimasi */}
       <motion.div
         aria-hidden="true"
@@ -2321,7 +2831,7 @@ export function Education() {
         <SectionTitle className="text-dark">EDUCATION</SectionTitle>
 
         {/* Timeline dengan garis vertikal netral */}
-        <div ref={timelineRef} className="space-y-8 relative">
+        <div ref={timelineRef} className="relative space-y-6 md:space-y-8">
           <div className="absolute left-4 sm:left-5 md:left-8 top-4 bottom-4 w-1 -translate-x-1/2 bg-gray-200/70 rounded-full" />
 
           {/* Garis berwarna yang mengisi sesuai scroll */}
@@ -2333,7 +2843,7 @@ export function Education() {
 
           {/* Topi wisuda yang berjalan di ujung garis */}
           <div aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 top-4 z-20 sm:left-5 md:left-8">
-            <motion.div style={{ top: capTop }} className="absolute left-0">
+            <motion.div style={{ top: capTop, opacity: capOpacity }} className="absolute left-0">
               <div className="flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-dark text-accent shadow-lg">
                 <GraduationCap size={17} />
               </div>

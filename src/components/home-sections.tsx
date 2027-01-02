@@ -44,6 +44,8 @@ import { APP_CONFIG } from '../appConfig';
 import { APP_CONFIG_EN } from '../appConfigEn';
 import { useLanguage } from '../contexts/LanguageContext';
 import { ImageWithFallback } from './ImageWithFallback';
+import SkillModal from './SkillModal';
+import type { SkillSelection } from './SkillModal';
 
 const InteractivePixelCat = lazy(() => import('./InteractivePixelCat'));
 const BeachBackground = lazy(() => import('./BeachBackground'));
@@ -1369,7 +1371,15 @@ const SKILL_GROUPS: SkillGroup[] = [
 ];
 
 // Satu kartu skill: cahaya biru mengikuti kursor, kartu naik saat di-hover
-function SkillCard({ group, index }: { group: SkillGroup; index: number }) {
+function SkillCard({
+  group,
+  index,
+  onSelect,
+}: {
+  group: SkillGroup;
+  index: number;
+  onSelect: (next: SkillSelection) => void;
+}) {
   const { t } = useLanguage();
   const cardRef = useRef<HTMLDivElement>(null);
   const Icon = group.icon;
@@ -1466,15 +1476,23 @@ function SkillCard({ group, index }: { group: SkillGroup; index: number }) {
                 const logo = group.skillLogos?.[skill];
 
                 return (
-                  <motion.span
+                  <motion.button
                     key={skill}
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={(e) => {
+                      // Titik awal animasi: tengah pill yang diklik
+                      const box = e.currentTarget.getBoundingClientRect();
+                      onSelect({ name: skill, x: box.left + box.width / 2, y: box.top + box.height / 2 });
+                    }}
                     variants={CHIP}
                     whileHover={{ scale: 1.12, rotate: -4 }}
-                    className="inline-flex cursor-default items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3.5 py-1.5 text-sm font-medium text-dark/75 transition-colors duration-200 hover:border-accent hover:bg-accent hover:text-dark"
+                    whileTap={{ scale: 0.9 }}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3.5 py-1.5 text-sm font-medium text-dark/75 transition-colors duration-200 hover:border-accent hover:bg-accent hover:text-dark"
                   >
                     {logo && <img src={logo} alt="" aria-hidden="true" className="h-5 w-5 shrink-0 object-contain" />}
                     {skill}
-                  </motion.span>
+                  </motion.button>
                 );
               })}
             </div>
@@ -1491,8 +1509,14 @@ const SUNSET_TOP = '#ffe6c4';
 const CAT_H = 'clamp(280px, 33vw, 440px)'; // tinggi area kucing
 const GLOW_H = 'clamp(320px, 36vw, 520px)'; // seberapa tinggi oranye naik ke atas area kucing
 
+// Semua keahlian berurutan, untuk tombol sebelumnya/berikutnya di pop-up
+const ALL_SKILLS = SKILL_GROUPS.flatMap((group) =>
+  group.skills.map((name) => ({ name, logo: group.skillLogos?.[name] })),
+);
+
 export function Skills() {
   const { t } = useLanguage();
+  const [selectedSkill, setSelectedSkill] = useState<SkillSelection | null>(null);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1528,12 +1552,15 @@ export function Skills() {
               'Technologies, software, and disciplines I use to build digital solutions.'
             )}
           </p>
+          <p className="mt-3 text-sm font-bold text-primary">
+            {t('Klik nama keahlian untuk melihat penjelasannya.', 'Click a skill to read about it.')}
+          </p>
         </div>
 
         {/* ---------- Grid kartu: 1 kolom di HP, 2 di tablet, 4 di desktop ---------- */}
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
           {SKILL_GROUPS.map((group, index) => (
-            <SkillCard key={group.skills[0]} group={group} index={index} />
+            <SkillCard key={group.skills[0]} group={group} index={index} onSelect={setSelectedSkill} />
           ))}
         </div>
       </div>
@@ -1544,6 +1571,13 @@ export function Skills() {
           <InteractivePixelCat topColor={SUNSET_TOP} height={CAT_H} />
         </Suspense>
       </div>
+
+      <SkillModal
+        selected={selectedSkill}
+        skills={ALL_SKILLS}
+        onSelect={setSelectedSkill}
+        onClose={() => setSelectedSkill(null)}
+      />
     </section>
     </MotionConfig>
   );
